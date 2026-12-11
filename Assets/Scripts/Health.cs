@@ -9,6 +9,7 @@ public class Health : MonoBehaviour
     public float Max => maxHealth;
     public float Normalized => maxHealth > 0f ? Current / maxHealth : 0f;
     public bool IsDead => Current <= 0f;
+    public float LastDamagedTime { get; private set; } = -999f;
 
     public event Action<float, float> Changed; 
     public event Action Died;
@@ -22,6 +23,7 @@ public class Health : MonoBehaviour
     {
         if (IsDead || amount <= 0f) return;
         Current = Mathf.Max(0f, Current - amount);
+        LastDamagedTime = Time.time;
         Changed?.Invoke(Current, maxHealth);
         if (IsDead) Died?.Invoke();
     }

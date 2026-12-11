@@ -129,6 +129,7 @@ GameObject:
   m_Component:
   - component: {fileID: 71629797}
   - component: {fileID: 71629798}
+  - component: {fileID: 71629799}
   m_Layer: 0
   m_Name: Room_Center
   m_TagString: Untagged
@@ -172,6 +173,18 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 11.5, y: 2, z: 10}
   m_Center: {x: 0, y: 1, z: 0}
+--- !u!114 &71629799
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 71629796}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c98d878fd03bb684a8d17ea38565263b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RoomZone
 --- !u!1 &104893988
 GameObject:
   m_ObjectHideFlags: 0
@@ -679,6 +692,8 @@ GameObject:
   - component: {fileID: 465660033}
   - component: {fileID: 465660032}
   - component: {fileID: 465660031}
+  - component: {fileID: 465660037}
+  - component: {fileID: 465660036}
   m_Layer: 0
   m_Name: NPC
   m_TagString: Untagged
@@ -693,7 +708,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 465660024}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c8e721513120df7448cbe3e93015926f, type: 3}
   m_Name: 
@@ -885,6 +900,37 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Health
   maxHealth: 100
+--- !u!114 &465660036
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 465660024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fff140d96e8bea347844ad19e500c30b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::DebugActionPanel
+--- !u!114 &465660037
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 465660024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b3d7719efcc02b447bdb6c5bb063ac60, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NpcActionExecutor
+  healAmount: 25
+  healCooldown: 10
+  healRange: 2.2
+  followDistance: 2.5
+  assistRadius: 7
+  arriveDistance: 0.8
+  tickInterval: 0.25
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -1325,6 +1371,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1478060058}
   - component: {fileID: 1478060059}
+  - component: {fileID: 1478060060}
   m_Layer: 0
   m_Name: Room_Left
   m_TagString: Untagged
@@ -1368,6 +1415,18 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 10.5, y: 2, z: 10}
   m_Center: {x: 0, y: 1, z: 0}
+--- !u!114 &1478060060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1478060057}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c98d878fd03bb684a8d17ea38565263b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RoomZone
 --- !u!1001 &1524496626
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2334,6 +2393,7 @@ GameObject:
   m_Component:
   - component: {fileID: 2137545054}
   - component: {fileID: 2137545055}
+  - component: {fileID: 2137545056}
   m_Layer: 0
   m_Name: Room_Right
   m_TagString: Untagged
@@ -2377,6 +2437,18 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 10.5, y: 2, z: 10}
   m_Center: {x: 0, y: 1, z: 0}
+--- !u!114 &2137545056
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2137545053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c98d878fd03bb684a8d17ea38565263b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::RoomZone
 --- !u!1 &2140359941
 GameObject:
   m_ObjectHideFlags: 0

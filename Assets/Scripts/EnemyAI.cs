@@ -16,6 +16,7 @@ public class EnemyAI : MonoBehaviour
     private Unit self;
     private Unit target;
     private float nextTick;
+    public Unit CurrentTarget => target;
 
     private void Awake()
     {
