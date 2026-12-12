@@ -34,6 +34,8 @@ public class AgentBrain : MonoBehaviour
 
     private NpcActionExecutor npc;
     private OllamaClient client;
+    private Health npcHealth;
+    private bool NpcDead => npcHealth != null && npcHealth.IsDead;
     private readonly Queue<string> commands = new Queue<string>();
 
     private bool warming;
@@ -47,6 +49,7 @@ public class AgentBrain : MonoBehaviour
     {
         npc = GetComponent<NpcActionExecutor>();
         client = GetComponent<OllamaClient>();
+        npcHealth = GetComponent<Health>();
     }
 
     private void Start()
@@ -82,7 +85,7 @@ public class AgentBrain : MonoBehaviour
 
     public void RequestTick(string trigger)
     {
-        if (!autonomyEnabled || !ModelReady) return;
+        if (!autonomyEnabled || !ModelReady || NpcDead) return;
 
         if (Priority(trigger) >= Priority(pendingTrigger)) pendingTrigger = trigger;
         TryPump();
@@ -118,6 +121,17 @@ public class AgentBrain : MonoBehaviour
 
         while (true)
         {
+            if (NpcDead)
+            {
+                pendingTrigger = null;
+                if (commands.Count == 0) break;
+
+                string ignored = commands.Dequeue();
+                Report("NPC öldü, komut yok sayýldý: " + ignored);
+                Finish(NewRecord("command", "", ignored, null), "npc_dead", "NPC öldü");
+                continue;
+            }
+
             if (commands.Count > 0)
             {
                 yield return RunCommand(commands.Dequeue());
