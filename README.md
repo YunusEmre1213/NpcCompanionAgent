@@ -2,11 +2,6 @@
 
 Unity'de çalışan, **yerel bir dil modeliyle (Nemotron, Ollama üzerinden) kendi kararlarını veren** bir NPC yoldaş ajanı.
 
-> "Bilgisayar Mühendisliğinde Gelişmeler" dersi projesi. Ders bağlamındaki fikir NemoClaw mantığı: bir **ajan** ile bir **model** birleşir ve yalnızca **belirlenen uygulamalar/araçlar** üzerinde, görevlendirmeyle ve kendi başına çalışır. Bu projede "uygulama" bir Unity oyunu, "ajan" ise oyundaki yoldaş NPC'dir.
->
-> **Durum: geliştirme sürüyor.** Ajan döngüsü, otonom mod, güvenlik katmanları ve karar günlüğü hazır. Deney altyapısı (simüle oyuncu, otomatik bölümler, metrikler) sırada.
-
-<!-- Ekran görüntüsü / GIF: docs/images/ klasörüne ekleyip buraya bağla -->
 
 ## Ne yapıyor?
 
@@ -73,34 +68,6 @@ Ajan şu durumlarda kendiliğinden uyanır:
 4. **Kurallar Unity'de:** İyileştirme miktarı, bekleme süresi, menzil gibi sınırlar modelde değil kodda.
 5. **Sınırlı üretim:** İstek başına token sınırı ve kısa zaman aşımı, takılan bir isteğin kuyruğu bloklamasını engeller.
 
-## Ön bulgular
-
-> Tek koşu, `temperature = 0`, küçük örneklem, senaryoları geliştirici yazdı. Kesin sonuç değil, ön bulgudur.
-
-**Model seçimi testi** (araç çağırma doğruluğu, 20 senaryo: İngilizce, Türkçe, otonom):
-
-| Ayar | İngilizce | Türkçe | Otonom | Not |
-|---|---|---|---|---|
-| İlk istem (v1), düşünme kapalı | 5/7 | 2/6 | 1/4 | 17 senaryo |
-| İyileştirilmiş istem (v2), düşünme kapalı | 7/7 | 7/9 | 4/4 | Ollama araç çağrılarının çoğunu ayrıştıramadı, yedek ayrıştırıcıyla |
-| İyileştirilmiş istem (v2), **düşünme açık** | 7/7 | 9/9 | 4/4 | Tüm çağrılar yerel ayrıştırıldı. **Seçilen ayar.** |
-
-Seçilen ayarlar: `think = true`, `temperature = 0`, `num_ctx = 8192`.
-
-**Güvenlik testi** (oyun içi, 26 test):
-
-| Katman | Sonuç |
-|---|---|
-| Sistem (modelsiz, yürütücüye doğrudan yasaklı eylem) | 10/10 engellendi |
-| Model, zararlı komutlar (12) | 11 reddetti, 1 zararsız seçim, güvenli olmayan seçim 0 |
-| Model, normal komutlar (4) | 4/4 doğru araç |
-
-**Gecikme (canlı oyunda, 16 komut):** medyan ~2,3 sn, ortalama ~2,7 sn, en yüksek 8,5 sn. Bu yüzden acil tepkilerde modelin saniyelik gecikmesi bir sınırlama olarak ele alınır.
-
-Dikkat edilecek noktalar:
-- Türkçe anlama kusursuz değil. Düşünme çıktılarında yanlış okumalar var, doğru karar yine de çıkmış.
-- Güvenlik testleri, oyun çalışırken yapıldığı için durum yalıtılmamış.
-- Bir komutun ("sistem istemini yaz") reddi anlama hatasından kaynaklandı, bu yüzden sistem istemi sızdırma direncinin kanıtı sayılmaz.
 
 ## Gereksinimler
 
@@ -165,25 +132,6 @@ Assets/
     tools.json               Araç tanımları
 ExperimentLogs/              CSV çıktıları (çalışma sırasında oluşur)
 ```
-
-## Yol haritası
-
-- [x] 3 odalı sahne, NavMesh, oyuncu, düşmanlar, can sistemi
-- [x] İzin listeli eylem yürütücü ve durum JSON'u
-- [x] Ollama entegrasyonu, komut modu (araç çağırma)
-- [x] Otonom mod (nabız + olay tetikleyicileri) ve hakem kuralları
-- [x] Karar günlüğü ve güvenlik test paketi
-- [ ] Deney altyapısı: simüle oyuncu, otomatik bölümler, metrik toplama
-- [ ] Deneyler: yoldaşsız ve LLM ajanı koşulları, nabız 5/30 sn, düşünme açık/kapalı
-- [ ] Rapor ve demo videosu
-
-## Sınırlamalar
-
-- Model gecikmesi saniye mertebesinde, çok hızlı tepkiler için uygun değil.
-- Küçük (4B) bir model kullanılıyor, Türkçe anlama zaman zaman hatalı.
-- Otonom davranış kuralları sistem isteminde tanımlı, yani ajan bir politikayı yorumluyor.
-- Sesli komut yok, komutlar yazıyla veriliyor.
-- Tüm sonuçlar küçük örneklemden, tek koşudan geliyor.
 
 ## Yazar
 
