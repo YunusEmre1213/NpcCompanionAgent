@@ -697,6 +697,7 @@ GameObject:
   - component: {fileID: 465660040}
   - component: {fileID: 465660039}
   - component: {fileID: 465660038}
+  - component: {fileID: 465660041}
   m_Layer: 0
   m_Name: NPC
   m_TagString: Untagged
@@ -960,6 +961,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AgentBrain
   maxQueuedCommands: 3
   maxCommandLength: 200
+  autonomyEnabled: 1
+  minSecondsBetweenTicks: 4
+  emergencyHpRatio: 0.35
 --- !u!114 &465660040
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -979,6 +983,27 @@ MonoBehaviour:
   temperature: 0
   numCtx: 8192
   keepAlive: 30m
+--- !u!114 &465660041
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 465660024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b105b5239c388294695c583e609bb259, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AutonomousMonitor
+  heartbeatSeconds: 30
+  lowHpRatio: 0.35
+  lowHpRepeatSeconds: 8
+  multipleEnemiesCount: 2
+  multipleRepeatSeconds: 10
+  hitWindowSeconds: 4
+  hitLossThreshold: 15
+  hitEventCooldown: 8
+  pollInterval: 0.5
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0

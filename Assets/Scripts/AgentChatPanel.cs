@@ -4,18 +4,19 @@ using UnityEngine;
 [RequireComponent(typeof(AgentBrain))]
 public class AgentChatPanel : MonoBehaviour
 {
-    // Yazarken WASD / K / Space oyunu etkilemesin diye diðer scriptler bunu okur
     public static bool IsTyping { get; private set; }
 
-    private const int MaxLines = 8;
+    private const int MaxLines = 10;
 
     private AgentBrain brain;
+    private AutonomousMonitor monitor;
     private string input = "";
     private readonly List<string> lines = new List<string>();
 
     private void Awake()
     {
         brain = GetComponent<AgentBrain>();
+        monitor = GetComponent<AutonomousMonitor>();
     }
 
     private void OnEnable()
@@ -43,13 +44,23 @@ public class AgentChatPanel : MonoBehaviour
 
     private void OnGUI()
     {
-        const float w = 460f;
-        const float h = 280f;
+        const float w = 560f;
+        const float h = 380f;
 
         GUILayout.BeginArea(new Rect(10f, Screen.height - h - 10f, w, h), GUI.skin.box);
 
-        GUILayout.Label("NPC'ye komut ver (Enter = gönder, Esc = oyuna dön)" +
+        GUILayout.Label("Ajan paneli (Enter = komut gönder, Esc = oyuna dön)" +
                         (brain.Busy ? "  -  düþünüyor..." : ""));
+
+        GUILayout.BeginHorizontal();
+        brain.AutonomyEnabled = GUILayout.Toggle(brain.AutonomyEnabled, "Otonom mod", GUILayout.Width(100f));
+        if (monitor != null)
+        {
+            GUILayout.Label("Nabýz: " + monitor.HeartbeatSeconds.ToString("0") + " sn", GUILayout.Width(90f));
+            monitor.HeartbeatSeconds = GUILayout.HorizontalSlider(monitor.HeartbeatSeconds, 5f, 60f, GUILayout.Width(150f));
+            GUILayout.Label("  sonraki: " + monitor.NextHeartbeatIn.ToString("0") + " sn");
+        }
+        GUILayout.EndHorizontal();
 
         for (int i = 0; i < lines.Count; i++) GUILayout.Label(lines[i]);
 
@@ -73,7 +84,7 @@ public class AgentChatPanel : MonoBehaviour
 
         GUILayout.BeginHorizontal();
         GUI.SetNextControlName("cmd");
-        input = GUILayout.TextField(input, 200, GUILayout.Width(350f));
+        input = GUILayout.TextField(input, 200, GUILayout.Width(450f));
         if (GUILayout.Button("Gönder")) Send();
         GUILayout.EndHorizontal();
 

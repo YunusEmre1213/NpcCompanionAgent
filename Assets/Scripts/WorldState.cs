@@ -27,6 +27,7 @@ public class NpcStateDto : UnitStateDto
 {
     public string action;
     public string action_room;
+    public string action_source;
     public bool heal_ready;
     public float heal_cooldown_left;
 }
