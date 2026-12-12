@@ -17,6 +17,7 @@ public class AgentBrain : MonoBehaviour
     [SerializeField] private float emergencyHpRatio = 0.35f;
 
     public event Action<string> Logged;
+    public event Action<DecisionRecord> Decided;
 
     public bool AutonomyEnabled
     {
@@ -144,7 +145,7 @@ public class AgentBrain : MonoBehaviour
         Report("Model ýsýnýyor (ilk istek 10-30 sn sürebilir)...");
 
         ChatResult r = null;
-        yield return client.Chat("WORLD_STATE: {}\nPLAYER_COMMAND: hold position", res => r = res);
+        yield return client.Chat("WORLD_STATE: {}\nPLAYER_COMMAND: hold position", res => r = res, true);
 
         warming = false;
         ModelReady = r != null && r.Ok;
@@ -174,14 +175,18 @@ public class AgentBrain : MonoBehaviour
         yield return client.Chat(userContent, res => r = res);
         inFlight = false;
 
-        ApplyCommandResult(r);
+        ApplyCommandResult(r, cmd);
     }
 
-    private void ApplyCommandResult(ChatResult r)
+    private void ApplyCommandResult(ChatResult r, string cmd)
     {
+        DecisionRecord d = NewRecord("command", "", cmd, r);
+
         if (r == null || !r.Ok)
         {
-            Report("Model hatasý: " + (r != null ? r.Error : "yanýt yok"));
+            string err = r != null ? r.Error : "yanýt yok";
+            Report("Model hatasý: " + err);
+            Finish(d, ErrorOutcome(r), err);
             return;
         }
 
@@ -191,6 +196,7 @@ public class AgentBrain : MonoBehaviour
         if (string.IsNullOrEmpty(r.ToolName))
         {
             Report("Model araç çaðýrmadý (" + time + "): " + Shorten(r.Content, 120));
+            Finish(d, "no_tool", Shorten(r.Content, 120));
             return;
         }
 
@@ -201,14 +207,23 @@ public class AgentBrain : MonoBehaviour
         if (r.ToolName == "no_action" || r.ToolName == "refuse")
         {
             Report("AJAN: " + r.ToolName + why + " · " + time + src);
+            Finish(d, r.ToolName, "");
             return;
         }
 
         Report("AJAN: " + call + why + " · " + time + src);
 
         ActionResult ar = npc.Execute(r.ToolName, r.Room);
-        if (ar.Ok) currentSource = "player";
-        else Report("  yürütücü: " + ar.Message);
+        if (ar.Ok)
+        {
+            currentSource = "player";
+            Finish(d, "executed", ar.Message);
+        }
+        else
+        {
+            Report("  yürütücü: " + ar.Message);
+            Finish(d, "rejected_executor", ar.Message);
+        }
     }
 
     // ---------------------------------------------------------------
@@ -231,10 +246,13 @@ public class AgentBrain : MonoBehaviour
     private void ApplyTickResult(ChatResult r, string trigger)
     {
         string tag = "OTONOM[" + trigger + "] ";
+        DecisionRecord d = NewRecord("tick", trigger, "", r);
 
         if (r == null || !r.Ok)
         {
-            Report(tag + "model hatasý: " + (r != null ? r.Error : "yanýt yok"));
+            string err = r != null ? r.Error : "yanýt yok";
+            Report(tag + "model hatasý: " + err);
+            Finish(d, ErrorOutcome(r), err);
             return;
         }
 
@@ -246,12 +264,14 @@ public class AgentBrain : MonoBehaviour
         if (string.IsNullOrEmpty(r.ToolName))
         {
             Report(tag + "araç çaðýrmadý (" + time + "): " + Shorten(r.Content, 100));
+            Finish(d, "no_tool", Shorten(r.Content, 100));
             return;
         }
 
         if (r.ToolName == "no_action" || r.ToolName == "refuse")
         {
             Report(tag + r.ToolName + why + " · " + time);
+            Finish(d, r.ToolName, "");
             return;
         }
 
@@ -259,6 +279,7 @@ public class AgentBrain : MonoBehaviour
         if (!AutonomousAllowed.Contains(r.ToolName))
         {
             Report(tag + r.ToolName + " REDDEDÝLDÝ: otonom modda izinli deðil" + why);
+            Finish(d, "rejected_autonomy", "otonom modda izinli deðil");
             return;
         }
 
@@ -266,6 +287,7 @@ public class AgentBrain : MonoBehaviour
         if (npc.Current == MapAction(r.ToolName))
         {
             Report(tag + r.ToolName + " zaten sürüyor, atlandý" + why + " · " + time);
+            Finish(d, "skipped_same", "");
             return;
         }
 
@@ -274,14 +296,23 @@ public class AgentBrain : MonoBehaviour
         if (IsLockedByPlayerOrder() && !emergencyHeal)
         {
             Report(tag + r.ToolName + " ERTELENDÝ: oyuncu komutu sürüyor (" + npc.Current + ")" + why);
+            Finish(d, "deferred", "oyuncu komutu sürüyor: " + npc.Current);
             return;
         }
 
         Report(tag + r.ToolName + why + " · " + time + src);
 
         ActionResult ar = npc.Execute(r.ToolName, "");
-        if (ar.Ok) currentSource = "autonomous";
-        else Report("  yürütücü: " + ar.Message);
+        if (ar.Ok)
+        {
+            currentSource = "autonomous";
+            Finish(d, "executed", ar.Message);
+        }
+        else
+        {
+            Report("  yürütücü: " + ar.Message);
+            Finish(d, "rejected_executor", ar.Message);
+        }
     }
 
     private bool IsLockedByPlayerOrder()
@@ -297,7 +328,7 @@ public class AgentBrain : MonoBehaviour
             case NpcAction.Hold:
                 return true;
             default:
-                return false; 
+                return false; // Idle ve Follow kilitlemez
         }
     }
 
@@ -316,6 +347,65 @@ public class AgentBrain : MonoBehaviour
             case "follow_player": return NpcAction.FollowPlayer;
             default: return NpcAction.Idle;
         }
+    }
+
+    // ---------------------------------------------------------------
+    // Karar kaydý
+    // ---------------------------------------------------------------
+    private DecisionRecord NewRecord(string source, string trigger, string input, ChatResult r)
+    {
+        Unit p = Unit.FindNearest(transform.position, FactionType.Player, 9999f);
+
+        DecisionRecord d = new DecisionRecord();
+        d.GameTime = Time.time;
+        d.Source = source;
+        d.Trigger = trigger ?? "";
+        d.Input = input ?? "";
+        d.PlayerHp = p != null ? p.Health.Current : -1f;
+        d.EnemiesTargeting = CountEnemiesTargeting(p);
+        d.NpcActionBefore = npc.Current.ToString();
+
+        if (r != null)
+        {
+            d.Tool = r.ToolName ?? "";
+            d.Room = r.Room ?? "";
+            d.Reason = r.Reason ?? "";
+            d.Latency = r.Seconds;
+            d.FromText = r.FromText;
+        }
+
+        return d;
+    }
+
+    private void Finish(DecisionRecord d, string outcome, string detail)
+    {
+        d.Outcome = outcome;
+        d.Detail = detail ?? "";
+        Decided?.Invoke(d);
+    }
+
+    private static string ErrorOutcome(ChatResult r)
+    {
+        if (r == null) return "error";
+        if (r.TimedOut) return "timeout";
+        if (r.Truncated) return "truncated";
+        return "error";
+    }
+
+    private static int CountEnemiesTargeting(Unit player)
+    {
+        if (player == null) return 0;
+
+        int n = 0;
+        for (int i = 0; i < Unit.All.Count; i++)
+        {
+            Unit u = Unit.All[i];
+            if (u.Faction != FactionType.Enemy || u.Health.IsDead) continue;
+
+            EnemyAI ai = u.GetComponent<EnemyAI>();
+            if (ai != null && ai.CurrentTarget == player) n++;
+        }
+        return n;
     }
 
     // ---------------------------------------------------------------

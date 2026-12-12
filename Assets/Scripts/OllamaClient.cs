@@ -19,12 +19,19 @@ public class OllamaMessage
     public string thinking;
     public List<OllamaToolCall> tool_calls;
 }
-[Serializable] public class OllamaChatResponse { public OllamaMessage message; }
+[Serializable]
+public class OllamaChatResponse
+{
+    public OllamaMessage message;
+    public string done_reason;
+}
 
 public class ChatResult
 {
     public bool Ok;
     public string Error = "";
+    public bool TimedOut;
+    public bool Truncated;
     public string ToolName = "";
     public string Room = "";
     public string Reason = "";
@@ -39,13 +46,18 @@ public class OllamaClient : MonoBehaviour
     [Header("Baðlantý")]
     [SerializeField] private string baseUrl = "http://localhost:11434";
     [SerializeField] private string model = "nemotron-3-nano:4b";
-    [SerializeField] private int timeoutSeconds = 90;
+    [SerializeField] private int timeoutSeconds = 25;
+    [SerializeField] private int warmupTimeoutSeconds = 120;
 
     [Header("Model ayarlarý (testte doðrulanan deðerler)")]
     [SerializeField] private bool think = true;
     [SerializeField] private float temperature = 0f;
     [SerializeField] private int numCtx = 8192;
     [SerializeField] private string keepAlive = "30m";
+
+    [Header("Güvenlik sýnýrý")]
+    [Tooltip("Modelin üretebileceði toplam token (düþünme dahil). 0 = sýnýrsýz.")]
+    [SerializeField] private int numPredict = 1024;
 
     private string systemPrompt = "";
     private string toolsJson = "[]";
@@ -64,7 +76,7 @@ public class OllamaClient : MonoBehaviour
         return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : "";
     }
 
-    public IEnumerator Chat(string userContent, Action<ChatResult> onDone)
+    public IEnumerator Chat(string userContent, Action<ChatResult> onDone, bool isWarmup = false)
     {
         ChatResult result = new ChatResult();
         float start = Time.realtimeSinceStartup;
@@ -76,7 +88,7 @@ public class OllamaClient : MonoBehaviour
             req.uploadHandler = new UploadHandlerRaw(body);
             req.downloadHandler = new DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
-            req.timeout = timeoutSeconds;
+            req.timeout = isWarmup ? warmupTimeoutSeconds : timeoutSeconds;
 
             yield return req.SendWebRequest();
 
@@ -84,8 +96,10 @@ public class OllamaClient : MonoBehaviour
 
             if (req.result != UnityWebRequest.Result.Success)
             {
+                string err = req.error ?? "";
                 result.Ok = false;
-                result.Error = req.error + " | " + req.downloadHandler.text;
+                result.TimedOut = err.IndexOf("timeout", StringComparison.OrdinalIgnoreCase) >= 0;
+                result.Error = err + " | " + req.downloadHandler.text;
             }
             else
             {
@@ -105,7 +119,9 @@ public class OllamaClient : MonoBehaviour
         sb.Append(",\"keep_alive\":\"").Append(JsonEscape(keepAlive)).Append("\"");
         sb.Append(",\"options\":{\"temperature\":")
           .Append(temperature.ToString("0.##", CultureInfo.InvariantCulture))
-          .Append(",\"num_ctx\":").Append(numCtx).Append("}");
+          .Append(",\"num_ctx\":").Append(numCtx);
+        if (numPredict > 0) sb.Append(",\"num_predict\":").Append(numPredict);
+        sb.Append("}");
         sb.Append(",\"messages\":[");
         sb.Append("{\"role\":\"system\",\"content\":\"").Append(JsonEscape(systemPrompt)).Append("\"},");
         sb.Append("{\"role\":\"user\",\"content\":\"").Append(JsonEscape(userContent)).Append("\"}");
@@ -168,6 +184,14 @@ public class OllamaClient : MonoBehaviour
 
             Match reason = Regex.Match(result.Content, @"<parameter=reason>\s*(.*?)\s*</parameter>", RegexOptions.Singleline);
             if (reason.Success) result.Reason = reason.Groups[1].Value;
+        }
+
+        // Model token sýnýrýna çarptý ve araç seçemeden kesildi (uzun düþünme)
+        if (string.IsNullOrEmpty(result.ToolName) && resp.done_reason == "length")
+        {
+            result.Ok = false;
+            result.Truncated = true;
+            result.Error = "token sýnýrýna ulaþýldý (num_predict), model araç seçmeden kesildi";
         }
     }
 

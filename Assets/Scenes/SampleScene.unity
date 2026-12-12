@@ -698,6 +698,8 @@ GameObject:
   - component: {fileID: 465660039}
   - component: {fileID: 465660038}
   - component: {fileID: 465660041}
+  - component: {fileID: 465660043}
+  - component: {fileID: 465660042}
   m_Layer: 0
   m_Name: NPC
   m_TagString: Untagged
@@ -978,11 +980,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::OllamaClient
   baseUrl: http://localhost:11434
   model: nemotron-3-nano:4b
-  timeoutSeconds: 90
+  timeoutSeconds: 25
+  warmupTimeoutSeconds: 120
   think: 1
   temperature: 0
   numCtx: 8192
   keepAlive: 30m
+  numPredict: 1024
 --- !u!114 &465660041
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1004,6 +1008,30 @@ MonoBehaviour:
   hitLossThreshold: 15
   hitEventCooldown: 8
   pollInterval: 0.5
+--- !u!114 &465660042
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 465660024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7653102faec3f1543b0ae58cbe7fc43a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::SafetyTestRunner
+--- !u!114 &465660043
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 465660024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 82a30da42c520ff4b957be5d88e8c5db, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AgentLogger
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
