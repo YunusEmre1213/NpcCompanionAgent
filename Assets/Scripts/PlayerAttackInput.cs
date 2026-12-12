@@ -18,6 +18,7 @@ public class PlayerAttackInput : MonoBehaviour
     {
         Keyboard kb = Keyboard.current;
         if (kb == null || health.IsDead) return;
+        if (AgentChatPanel.IsTyping) return;
         if (!kb.spaceKey.wasPressedThisFrame) return;
 
         Unit enemy = Unit.FindNearest(transform.position, FactionType.Enemy, attack.Range);

@@ -21,6 +21,7 @@ public class PlayerController : MonoBehaviour
     {
         Keyboard kb = Keyboard.current;
         if (kb == null || health.IsDead) return;
+        if (AgentChatPanel.IsTyping) return;
 
         Vector2 input = Vector2.zero;
         if (kb.wKey.isPressed) input.y += 1f;
