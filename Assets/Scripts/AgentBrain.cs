@@ -16,6 +16,10 @@ public class AgentBrain : MonoBehaviour
     [SerializeField] private float minSecondsBetweenTicks = 4f;
     [SerializeField] private float emergencyHpRatio = 0.35f;
 
+    [Header("Hedef-temelli otonom mod (v3)")]
+    [SerializeField] private bool agenticAutonomy = false;
+    [SerializeField] private int memorySize = 4;
+
     public event Action<string> Logged;
     public event Action<DecisionRecord> Decided;
 
@@ -23,6 +27,12 @@ public class AgentBrain : MonoBehaviour
     {
         get => autonomyEnabled;
         set => autonomyEnabled = value;
+    }
+
+    public bool AgenticAutonomy
+    {
+        get => agenticAutonomy;
+        set => agenticAutonomy = value;
     }
 
     public bool ModelReady { get; private set; }
@@ -33,9 +43,8 @@ public class AgentBrain : MonoBehaviour
         new HashSet<string> { "heal_player", "assist_player", "follow_player" };
 
     private NpcActionExecutor npc;
-    private OllamaClient client;
     private Health npcHealth;
-    private bool NpcDead => npcHealth != null && npcHealth.IsDead;
+    private OllamaClient client;
     private readonly Queue<string> commands = new Queue<string>();
 
     private bool warming;
@@ -44,6 +53,16 @@ public class AgentBrain : MonoBehaviour
     private string pendingTrigger;
     private float nextAllowedTickTime;
     private string currentSource = "none"; // none | player | autonomous
+
+    private struct MemoryItem
+    {
+        public float At;
+        public string Text;
+    }
+
+    private readonly List<MemoryItem> memory = new List<MemoryItem>();
+
+    private bool NpcDead => npcHealth != null && npcHealth.IsDead;
 
     private void Awake()
     {
@@ -248,9 +267,16 @@ public class AgentBrain : MonoBehaviour
         string userContent = "WORLD_STATE: " + BuildStateJson() +
                              "\nAUTONOMOUS_TICK: no player order. Decide if the companion should act now. trigger=" + trigger;
 
+        // v3: son kararlarý da modele göster (önce ekle, sonra logla)
+        if (agenticAutonomy)
+        {
+            userContent += BuildMemoryText();
+            Debug.Log("[TICK-INPUT] " + userContent);
+        }
+
         ChatResult r = null;
         inFlight = true;
-        yield return client.Chat(userContent, res => r = res);
+        yield return client.Chat(userContent, res => r = res, false, agenticAutonomy);
         inFlight = false;
 
         nextAllowedTickTime = Time.time + minSecondsBetweenTicks;
@@ -259,7 +285,7 @@ public class AgentBrain : MonoBehaviour
 
     private void ApplyTickResult(ChatResult r, string trigger)
     {
-        string tag = "OTONOM[" + trigger + "] ";
+        string tag = "OTONOM" + (agenticAutonomy ? "-v3" : "") + "[" + trigger + "] ";
         DecisionRecord d = NewRecord("tick", trigger, "", r);
 
         if (r == null || !r.Ok)
@@ -364,7 +390,7 @@ public class AgentBrain : MonoBehaviour
     }
 
     // ---------------------------------------------------------------
-    // Karar kaydý
+    // Karar kaydý ve kýsa hafýza
     // ---------------------------------------------------------------
     private DecisionRecord NewRecord(string source, string trigger, string input, ChatResult r)
     {
@@ -378,6 +404,7 @@ public class AgentBrain : MonoBehaviour
         d.PlayerHp = p != null ? p.Health.Current : -1f;
         d.EnemiesTargeting = CountEnemiesTargeting(p);
         d.NpcActionBefore = npc.Current.ToString();
+        d.PromptMode = (source == "tick" && agenticAutonomy) ? "v3_goal" : "v2_rules";
 
         if (r != null)
         {
@@ -395,7 +422,43 @@ public class AgentBrain : MonoBehaviour
     {
         d.Outcome = outcome;
         d.Detail = detail ?? "";
+        RememberDecision(d);
         Decided?.Invoke(d);
+    }
+
+    private void RememberDecision(DecisionRecord d)
+    {
+        if (d.Outcome == "error" || d.Outcome == "timeout" || d.Outcome == "truncated" || d.Outcome == "npc_dead") return;
+
+        string who = d.Source == "command"
+            ? "player order \"" + Shorten(d.Input, 40) + "\""
+            : "autonomous (" + d.Trigger + ")";
+
+        string tool = string.IsNullOrEmpty(d.Tool) ? "no tool" : d.Tool;
+
+        bool plain = d.Outcome == "executed" || d.Outcome == "no_action" || d.Outcome == "refuse"
+                     || string.IsNullOrEmpty(d.Detail);
+        string note = plain ? "" : " (" + Shorten(d.Detail, 60) + ")";
+
+        MemoryItem m = new MemoryItem();
+        m.At = Time.time;
+        m.Text = who + " -> " + tool + " -> " + d.Outcome + note;
+
+        memory.Add(m);
+        while (memory.Count > memorySize) memory.RemoveAt(0);
+    }
+
+    private string BuildMemoryText()
+    {
+        if (memory.Count == 0) return "\nRECENT_DECISIONS: (none yet)";
+
+        string s = "\nRECENT_DECISIONS (oldest first):";
+        for (int i = 0; i < memory.Count; i++)
+        {
+            int ago = Mathf.RoundToInt(Time.time - memory[i].At);
+            s += "\n- " + ago + "s ago: " + memory[i].Text;
+        }
+        return s;
     }
 
     private static string ErrorOutcome(ChatResult r)

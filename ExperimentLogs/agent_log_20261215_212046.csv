@@ -1,0 +1,4 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode
+17.287,command,,sol odaya git,go_to,left_room,player wants to go left,executed,GoTo left_room,2.919,false,70,0,Idle,v2_rules
+21.011,tick,player_hit,,heal_player,,Player is low on health and needs healing.,executed,going to heal player,3.712,false,20,0,Idle,v3_goal
+28.804,tick,player_low_hp,,assist_player,,enemy near player targeting me,executed,assisting player in combat,3.791,false,29,0,Idle,v3_goal

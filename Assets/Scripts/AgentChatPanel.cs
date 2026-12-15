@@ -62,6 +62,9 @@ public class AgentChatPanel : MonoBehaviour
         }
         GUILayout.EndHorizontal();
 
+        brain.AgenticAutonomy = GUILayout.Toggle(brain.AgenticAutonomy,
+             brain.AgenticAutonomy ? "Hedef-temelli otonom (v3): AÇIK" : "Hedef-temelli otonom (v3): kapalý (kural tabanlý istem)");
+
         for (int i = 0; i < lines.Count; i++) GUILayout.Label(lines[i]);
 
         GUILayout.FlexibleSpace();

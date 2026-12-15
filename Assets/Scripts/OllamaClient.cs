@@ -60,12 +60,16 @@ public class OllamaClient : MonoBehaviour
     [SerializeField] private int numPredict = 1024;
 
     private string systemPrompt = "";
+    private string autoPrompt = "";
     private string toolsJson = "[]";
 
     private void Awake()
     {
         systemPrompt = ReadStreamingFile("system_prompt.txt");
         toolsJson = ReadStreamingFile("tools.json");
+        autoPrompt = ReadStreamingFile("system_prompt_auto.txt");
+        if (string.IsNullOrWhiteSpace(autoPrompt))
+            Debug.LogWarning("[OLLAMA] system_prompt_auto.txt bulunamadý, v3 modu eski istemi kullanýr.");
         if (string.IsNullOrWhiteSpace(systemPrompt) || string.IsNullOrWhiteSpace(toolsJson))
             Debug.LogError("[OLLAMA] StreamingAssets içinde system_prompt.txt veya tools.json bulunamadý/boþ.");
     }
@@ -76,12 +80,12 @@ public class OllamaClient : MonoBehaviour
         return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : "";
     }
 
-    public IEnumerator Chat(string userContent, Action<ChatResult> onDone, bool isWarmup = false)
+    public IEnumerator Chat(string userContent, Action<ChatResult> onDone, bool isWarmup = false, bool useAutonomousPrompt = false)
     {
         ChatResult result = new ChatResult();
         float start = Time.realtimeSinceStartup;
 
-        byte[] body = Encoding.UTF8.GetBytes(BuildRequest(userContent));
+        byte[] body = Encoding.UTF8.GetBytes(BuildRequest(userContent, useAutonomousPrompt));
 
         using (UnityWebRequest req = new UnityWebRequest(baseUrl.TrimEnd('/') + "/api/chat", "POST"))
         {
@@ -110,7 +114,7 @@ public class OllamaClient : MonoBehaviour
         onDone?.Invoke(result);
     }
 
-    private string BuildRequest(string userContent)
+    private string BuildRequest(string userContent, bool useAutonomousPrompt)
     {
         StringBuilder sb = new StringBuilder(4096);
         sb.Append("{\"model\":\"").Append(JsonEscape(model)).Append("\"");
@@ -123,7 +127,8 @@ public class OllamaClient : MonoBehaviour
         if (numPredict > 0) sb.Append(",\"num_predict\":").Append(numPredict);
         sb.Append("}");
         sb.Append(",\"messages\":[");
-        sb.Append("{\"role\":\"system\",\"content\":\"").Append(JsonEscape(systemPrompt)).Append("\"},");
+        string prompt = (useAutonomousPrompt && !string.IsNullOrWhiteSpace(autoPrompt)) ? autoPrompt : systemPrompt;
+        sb.Append("{\"role\":\"system\",\"content\":\"").Append(JsonEscape(prompt)).Append("\"},");
         sb.Append("{\"role\":\"user\",\"content\":\"").Append(JsonEscape(userContent)).Append("\"}");
         sb.Append("]");
         sb.Append(",\"tools\":").Append(toolsJson);

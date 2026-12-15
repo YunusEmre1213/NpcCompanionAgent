@@ -1,0 +1,3 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode
+6.671,command,,sol odaya git,go_to,left_room,player wants to go left,executed,GoTo left_room,2.881,false,100,0,Idle,v2_rules
+13.372,tick,player_hit,,no_action,,Player is safe and not in immediate danger.,no_action,,3.847,false,20,0,Idle,v3_goal

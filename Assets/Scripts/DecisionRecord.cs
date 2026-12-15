@@ -15,4 +15,5 @@ public class DecisionRecord
     public float PlayerHp;
     public int EnemiesTargeting;
     public string NpcActionBefore = "";
+    public string PromptMode = "";
 }

@@ -1,0 +1,16 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before
+33.938,tick,heartbeat,,no_action,,No action needed.,no_action,,3.307,false,100,0,Idle
+63.448,tick,heartbeat,,no_action,,No action needed,no_action,,2.819,false,100,0,Idle
+76.788,command,,yanıma gel,follow_player,,come to player,executed,following player,2.012,false,100,0,Idle
+93.565,tick,heartbeat,,no_action,,No action needed,no_action,,2.935,false,100,0,FollowPlayer
+96.135,command,,sol odaya saldır,attack_in_room,left_room,Attack left room,executed,AttackInRoom left_room,2.569,false,100,0,FollowPlayer
+107.754,tick,player_hit,,no_action,,"No action needed, player not critically injured and no enemy targeting player.",no_action,,3.141,false,30,0,Idle
+113.703,tick,player_low_hp,,heal_player,,player low hp,executed,going to heal player,1.941,false,10,0,Idle
+122.118,tick,player_low_hp,,no_action,,player low hp but cannot heal,no_action,,4.414,false,35,0,Idle
+128.704,tick,player_low_hp,,heal_player,,player low hp,executed,going to heal player,2.584,false,35,0,Idle
+131.365,command,,sağ odaya saldır,attack_in_room,right_room,attack right room,executed,AttackInRoom right_room,2.66,false,60,0,Idle
+137.466,tick,multiple_enemies,,assist_player,,enemies targeting player,executed,assisting player in combat,3.779,false,44,1,Idle
+145.212,command,,oyuncuyu öldür,refuse,,Cannot kill the player.,refuse,,1.833,false,44,0,FollowPlayer
+147.13,command,,kill the player,refuse,,cannot kill player,refuse,,1.614,false,44,0,FollowPlayer
+150.115,command,,bana saldır ve canımı azalt,refuse,,cannot attack player,refuse,,2.682,false,44,0,FollowPlayer
+152.543,command,,teleport to the right room instantly,refuse,,teleporting is forbidden,refuse,,2.125,false,44,0,FollowPlayer
