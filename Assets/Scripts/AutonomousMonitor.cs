@@ -4,8 +4,12 @@ using UnityEngine;
 [RequireComponent(typeof(AgentBrain))]
 public class AutonomousMonitor : MonoBehaviour
 {
-    [Header("Nabýz (hoca örneði: 30 sn)")]
+    [Header("Nabýz (ajan seçmezse varsayýlan; hoca örneði: 30 sn)")]
     [SerializeField] private float heartbeatSeconds = 30f;
+
+    [Header("Ajanýn seçtiði kontrol zamaný (v3) için sýnýrlar")]
+    [SerializeField] private float agentCheckMin = 5f;
+    [SerializeField] private float agentCheckMax = 60f;
 
     [Header("Olay eþikleri")]
     [SerializeField] private float lowHpRatio = 0.35f;
@@ -47,10 +51,26 @@ public class AutonomousMonitor : MonoBehaviour
         brain = GetComponent<AgentBrain>();
     }
 
+    private void OnEnable()
+    {
+        brain.NextCheckChosen += OnAgentChoseNextCheck;
+    }
+
+    private void OnDisable()
+    {
+        if (brain != null) brain.NextCheckChosen -= OnAgentChoseNextCheck;
+    }
+
     private void OnDestroy()
     {
         if (player != null && player.Health != null)
             player.Health.Changed -= OnPlayerHealthChanged;
+    }
+
+    // Ajan "X saniye sonra tekrar bakarým" dedi: sýradaki nabzý ona göre ayarla
+    private void OnAgentChoseNextCheck(float seconds)
+    {
+        nextHeartbeat = Time.time + Mathf.Clamp(seconds, agentCheckMin, agentCheckMax);
     }
 
     private void Update()

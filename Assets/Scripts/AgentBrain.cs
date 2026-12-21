@@ -23,6 +23,9 @@ public class AgentBrain : MonoBehaviour
     public event Action<string> Logged;
     public event Action<DecisionRecord> Decided;
 
+    // v3: ajan bir sonraki kendi kontrol zamanýný seçince (saniye) tetiklenir
+    public event Action<float> NextCheckChosen;
+
     public bool AutonomyEnabled
     {
         get => autonomyEnabled;
@@ -301,6 +304,13 @@ public class AgentBrain : MonoBehaviour
         string src = r.FromText ? " [metinden okundu]" : "";
         LogThinking(r);
 
+        // v3: ajan bir sonraki kontrol zamanýný kendisi seçtiyse bildir
+        if (agenticAutonomy && r.NextCheck > 0)
+        {
+            why += " · sonraki kontrol: " + r.NextCheck + " sn";
+            NextCheckChosen?.Invoke(r.NextCheck);
+        }
+
         if (string.IsNullOrEmpty(r.ToolName))
         {
             Report(tag + "araç çaðýrmadý (" + time + "): " + Shorten(r.Content, 100));
@@ -410,7 +420,7 @@ public class AgentBrain : MonoBehaviour
         {
             d.Tool = r.ToolName ?? "";
             d.Room = r.Room ?? "";
-            d.Reason = r.Reason ?? "";
+            d.Reason = (r.Reason ?? "") + (r.NextCheck > 0 ? " [next_check=" + r.NextCheck + "s]" : "");
             d.Latency = r.Seconds;
             d.FromText = r.FromText;
         }

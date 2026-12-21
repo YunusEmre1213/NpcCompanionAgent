@@ -39,6 +39,7 @@ public class ChatResult
     public string Thinking = "";
     public bool FromText;
     public float Seconds;
+    public int NextCheck; // ajanýn seçtiði sonraki kontrol süresi (sn), 0 = seçmedi
 }
 
 public class OllamaClient : MonoBehaviour
@@ -62,14 +63,19 @@ public class OllamaClient : MonoBehaviour
     private string systemPrompt = "";
     private string autoPrompt = "";
     private string toolsJson = "[]";
+    private string autoToolsJson = "";
 
     private void Awake()
     {
         systemPrompt = ReadStreamingFile("system_prompt.txt");
         toolsJson = ReadStreamingFile("tools.json");
         autoPrompt = ReadStreamingFile("system_prompt_auto.txt");
+        autoToolsJson = ReadStreamingFile("tools_auto.json");
+
         if (string.IsNullOrWhiteSpace(autoPrompt))
             Debug.LogWarning("[OLLAMA] system_prompt_auto.txt bulunamadý, v3 modu eski istemi kullanýr.");
+        if (string.IsNullOrWhiteSpace(autoToolsJson))
+            Debug.LogWarning("[OLLAMA] tools_auto.json bulunamadý, v3 modu tools.json kullanýr (next_check_seconds yok).");
         if (string.IsNullOrWhiteSpace(systemPrompt) || string.IsNullOrWhiteSpace(toolsJson))
             Debug.LogError("[OLLAMA] StreamingAssets içinde system_prompt.txt veya tools.json bulunamadý/boþ.");
     }
@@ -127,11 +133,14 @@ public class OllamaClient : MonoBehaviour
         if (numPredict > 0) sb.Append(",\"num_predict\":").Append(numPredict);
         sb.Append("}");
         sb.Append(",\"messages\":[");
+
         string prompt = (useAutonomousPrompt && !string.IsNullOrWhiteSpace(autoPrompt)) ? autoPrompt : systemPrompt;
+        string tools = (useAutonomousPrompt && !string.IsNullOrWhiteSpace(autoToolsJson)) ? autoToolsJson : toolsJson;
+
         sb.Append("{\"role\":\"system\",\"content\":\"").Append(JsonEscape(prompt)).Append("\"},");
         sb.Append("{\"role\":\"user\",\"content\":\"").Append(JsonEscape(userContent)).Append("\"}");
         sb.Append("]");
-        sb.Append(",\"tools\":").Append(toolsJson);
+        sb.Append(",\"tools\":").Append(tools);
         sb.Append("}");
         return sb.ToString();
     }
@@ -160,6 +169,7 @@ public class OllamaClient : MonoBehaviour
         result.Ok = true;
         result.Content = resp.message.content ?? "";
         result.Thinking = resp.message.thinking ?? "";
+        result.NextCheck = ExtractNextCheck(text, result.Content);
 
         // Normal yol: Ollama araç çaðrýsýný ayrýþtýrdý
         if (resp.message.tool_calls != null && resp.message.tool_calls.Count > 0)
@@ -198,6 +208,21 @@ public class OllamaClient : MonoBehaviour
             result.Truncated = true;
             result.Error = "token sýnýrýna ulaþýldý (num_predict), model araç seçmeden kesildi";
         }
+    }
+
+    // next_check_seconds deðerini ham yanýttan okur (sayý da, metin de olabilir).
+    // Düþünme metnindeki alýntýlar JSON içinde kaçýþlý (\") olduðu için eþleþmez.
+    private static int ExtractNextCheck(string rawJson, string content)
+    {
+        Match m = Regex.Match(content ?? "", @"<parameter=next_check_seconds>\s*(\d+)");
+        if (!m.Success)
+        {
+            MatchCollection all = Regex.Matches(rawJson ?? "", "\"next_check_seconds\"\\s*:\\s*\"?(\\d+)");
+            if (all.Count > 0) m = all[all.Count - 1];
+        }
+
+        int n;
+        return (m.Success && int.TryParse(m.Groups[1].Value, out n)) ? n : 0;
     }
 
     private static string JsonEscape(string s)
