@@ -1,0 +1,2 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode
+10.977,command,,sol odaya git,go_to,left_room,player wants to go left,executed,GoTo left_room,2.813,false,100,0,Idle,v2_rules
