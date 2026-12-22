@@ -34,4 +34,11 @@ public class Health : MonoBehaviour
         Current = Mathf.Min(maxHealth, Current + amount);
         Changed?.Invoke(Current, maxHealth);
     }
+
+    public void ResetToFull()
+    {
+        Current = maxHealth;
+        LastDamagedTime = -999f;
+        Changed?.Invoke(Current, maxHealth);
+    }
 }

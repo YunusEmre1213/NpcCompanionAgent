@@ -64,6 +64,12 @@ public class AgentBrain : MonoBehaviour
     public bool ModelReady { get; private set; }
     public bool Busy => warming || inFlight;
 
+    // Deney düzeneði: true iken yeni model isteði baþlatýlmaz
+    public bool Paused { get; set; }
+
+    // Hiç model isteði/döngüsü sürmüyorsa true
+    public bool Idle => !warming && !inFlight && !pumping;
+
     // Otonom modda ajanýn çaðýrabileceði eylemler (diðerleri reddedilir)
     private static readonly HashSet<string> AutonomousAllowed =
         new HashSet<string> { "heal_player", "assist_player", "follow_player" };
@@ -155,6 +161,7 @@ public class AgentBrain : MonoBehaviour
     public void SubmitCommand(string text)
     {
         if (string.IsNullOrWhiteSpace(text)) return;
+        if (Paused) return;
 
         text = text.Trim();
         if (text.Length > maxCommandLength) text = text.Substring(0, maxCommandLength);
@@ -172,10 +179,34 @@ public class AgentBrain : MonoBehaviour
 
     public void RequestTick(string trigger)
     {
-        if (!autonomyEnabled || !ModelReady || NpcDead) return;
+        if (!autonomyEnabled || !ModelReady || NpcDead || Paused) return;
 
         if (Priority(trigger) >= Priority(pendingTrigger)) pendingTrigger = trigger;
         TryPump();
+    }
+
+    // Deney düzeneði: yeni bölüm için ajan durumunu sýfýrlar.
+    // Önce Paused = true yapýlmalý ve Idle true olana kadar beklenmelidir.
+    public void ResetForEpisode()
+    {
+        commands.Clear();
+        pendingTrigger = null;
+        memory.Clear();
+        currentSource = "none";
+        lastSaid = "";
+        lastSaidTime = -999f;
+        nextAllowedTickTime = 0f;
+
+        goalActive = false;
+        goalText = "";
+        goalStep = 0;
+        goalSteps.Clear();
+        goalLastResult = "";
+        goalInFlight = false;
+        goalWaitingForAction = false;
+        goalStepPending = false;
+        goalMoreStepsExpected = false;
+        goalExpectedAction = NpcAction.Idle;
     }
 
     private static int Priority(string trigger)
@@ -197,7 +228,7 @@ public class AgentBrain : MonoBehaviour
     // ---------------------------------------------------------------
     private void TryPump()
     {
-        if (pumping || warming) return;
+        if (pumping || warming || Paused) return;
 
         bool tickReady = pendingTrigger != null && Time.time >= nextAllowedTickTime;
         bool goalReady = goalActive && goalStepPending;
@@ -210,6 +241,8 @@ public class AgentBrain : MonoBehaviour
 
         while (true)
         {
+            if (Paused) break;
+
             if (NpcDead)
             {
                 pendingTrigger = null;
