@@ -2,292 +2,451 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
-using System.IO;
 using System.Text;
-using System.Text.RegularExpressions;
 using System.Threading;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using Debug = UnityEngine.Debug;
 
-/// <summary>
-/// Ekranýn sað üstünde Unity ve model (Ollama) için GPU kullanýmýný gösteren küçük panel.
-/// Veri: Windows GPU sayaçlarý (WMI) + nvidia-smi. Okuma ayrý bir iþ parçacýðýnda yapýlýr.
-/// F2 ile gizle/göster.
-/// </summary>
+public struct GpuSample
+{
+    public bool Valid;
+    public float Total;       // en meþgul GPU motorunun toplam kullanýmý (%)
+    public float Unity;       // ayný motorda Unity payý (%)
+    public float Model;       // ayný motorda model (Ollama) payý (%)
+    public float Other;       // Total - Unity - Model
+    public string Engine;     // en meþgul motorun türü (3D, Compute, ...)
+    public float UnityVramMb;
+    public float ModelVramMb;
+    public float UsedVramMb;  // nvidia-smi
+    public float TotalVramMb; // nvidia-smi
+    public float SmiUtil;     // nvidia-smi GPU % (yalnýzca karþýlaþtýrma)
+}
+
+public struct GpuStats
+{
+    public int Samples;
+    public float MeanTotal, MeanUnity, MeanModel;
+    public float PeakTotal, PeakUnity, PeakModel;
+    public float PeakModelVramMb, PeakUsedVramMb;
+}
+
 public class GpuMonitorPanel : MonoBehaviour
 {
-    [Header("Panel")]
-    public bool visible = true;
-    public Vector2 margin = new Vector2(10f, 10f);
-    public float width = 310f;
+    public static GpuMonitorPanel Instance { get; private set; }
 
-    // PowerShell betiði: yalnýzca ASCII, çift týrnak yok.
-    // Çýktý satýrlarý: S|util,usedMB,totalMB   E|isim|yüzde   M|isim|bayt   END
-    const string PsScript = @"
+    [SerializeField] private bool visible = true;
+    [SerializeField] private float panelWidth = 330f;
+    [SerializeField] private float panelTop = 10f;
+    [SerializeField] private int smoothingSamples = 3;
+
+    public GpuSample Latest { get; private set; }
+
+    // ---------------------------------------------------------------
+    // PowerShell betiði: Windows GPU sayaçlarýný okur, satýr satýr yazar.
+    //  E|pid|luid|phys_eng|tür|kullaným   (motor kullanýmý)
+    //  M|pid|luid|byte                    (iþlem baþýna ayrýlmýþ VRAM)
+    //  S|util|used|total                  (nvidia-smi)
+    //  END                                (bir ölçüm paketinin sonu)
+    // ---------------------------------------------------------------
+    private const string Script = @"
 $ErrorActionPreference = 'SilentlyContinue'
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$rx = [regex]'pid_(\d+)_luid_(\S+?)_(phys_\d+_eng_\d+)_engtype_(.+)$'
+$rm = [regex]'pid_(\d+)_luid_(\S+?)_phys_\d+'
 while ($true) {
-  $line = & nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits 2>$null
-  if ($line) { Write-Output ('S|' + ($line -replace '\s','')) }
-  Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine | ForEach-Object { Write-Output ('E|' + $_.Name + '|' + $_.UtilizationPercentage) }
-  Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory | ForEach-Object { Write-Output ('M|' + $_.Name + '|' + $_.DedicatedUsage) }
-  Write-Output 'END'
-  Start-Sleep -Milliseconds 500
+  $sb = New-Object System.Text.StringBuilder
+  foreach ($r in (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUEngine)) {
+    if ($r.UtilizationPercentage -le 0) { continue }
+    $m = $rx.Match($r.Name)
+    if (-not $m.Success) { continue }
+    [void]$sb.AppendLine('E|' + $m.Groups[1].Value + '|' + $m.Groups[2].Value + '|' + $m.Groups[3].Value + '|' + $m.Groups[4].Value + '|' + $r.UtilizationPercentage)
+  }
+  foreach ($r in (Get-CimInstance Win32_PerfFormattedData_GPUPerformanceCounters_GPUProcessMemory)) {
+    $m = $rm.Match($r.Name)
+    if (-not $m.Success) { continue }
+    [void]$sb.AppendLine('M|' + $m.Groups[1].Value + '|' + $m.Groups[2].Value + '|' + $r.DedicatedUsage)
+  }
+  $s = & nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv,noheader,nounits
+  if ($s) {
+    $p = ($s | Select-Object -First 1) -split ','
+    [void]$sb.AppendLine('S|' + $p[0].Trim() + '|' + $p[1].Trim() + '|' + $p[2].Trim())
+  }
+  [void]$sb.AppendLine('END')
+  [Console]::Out.Write($sb.ToString())
+  [Console]::Out.Flush()
+  Start-Sleep -Milliseconds 700
 }
 ";
 
-    class Sample
+    private class EngRow { public int Pid; public string Luid; public string Inst; public string Type; public float Util; }
+    private class MemRow { public int Pid; public string Luid; public double Bytes; }
+
+    private class RawSnap
     {
-        public float totalUtil = -1f;
-        public float memUsedMb = -1f;
-        public float memTotalMb = -1f;
-        public float unityUtil, ollamaUtil;
-        public float unityMemMb, ollamaMemMb;
-        public bool hasProcessData;
-        public bool ollamaFound;
-        public string status = "baþlatýlýyor...";
+        public readonly List<EngRow> Engs = new List<EngRow>();
+        public readonly List<MemRow> Mems = new List<MemRow>();
+        public bool HasSmi;
+        public float SmiUtil, SmiUsed, SmiTotal;
     }
 
-    readonly object gate = new object();
-    Sample latest = new Sample();
+    private Process proc;
+    private Thread reader;
+    private volatile bool stopping;
 
-    Process proc;
-    Thread thread;
-    volatile bool stop;
-    int unityPid;
-    readonly HashSet<int> ollamaPids = new HashSet<int>();
-    AgentBrain brain;
+    private readonly object rawLock = new object();
+    private RawSnap latestRaw;
+    private int rawVersion;
+    private int processedVersion;
+    private float lastUpdateRealtime = -999f;
 
-    static readonly Regex PidRx = new Regex(@"pid_(\d+)_", RegexOptions.Compiled);
-    static readonly Regex EngRx = new Regex(@"engtype_(.+)$", RegexOptions.Compiled);
+    private int unityPid;
+    private readonly HashSet<int> modelPids = new HashSet<int>();
+    private float nextPidRefresh;
 
-    void OnEnable()
+    private readonly Queue<float[]> window = new Queue<float[]>(); // [total, unity, model]
+
+    // bölüm istatistikleri
+    private int stSamples;
+    private double stSumTotal, stSumUnity, stSumModel;
+    private float stPeakTotal, stPeakUnity, stPeakModel, stPeakModelVram, stPeakUsedVram;
+
+    private AgentBrain brain;
+    private GUIStyle style;
+    private string status = "baþlatýlýyor...";
+
+    // ---------------------------------------------------------------
+    private void Awake()
     {
-        stop = false;
-        if (Application.platform != RuntimePlatform.WindowsEditor &&
-            Application.platform != RuntimePlatform.WindowsPlayer)
-        {
-            lock (gate) { latest.status = "Yalnýzca Windows"; }
-            return;
-        }
+        Instance = this;
+        unityPid = Process.GetCurrentProcess().Id;
+    }
 
+    private void Start()
+    {
+        brain = FindFirstObjectByType<AgentBrain>();
+        StartPowerShell();
+    }
+
+    private void StartPowerShell()
+    {
         try
         {
-            unityPid = Process.GetCurrentProcess().Id;
-            string path = Path.Combine(Application.temporaryCachePath, "gpu_monitor.ps1");
-            File.WriteAllText(path, PsScript, Encoding.ASCII);
+            string enc = Convert.ToBase64String(Encoding.Unicode.GetBytes(Script));
+            ProcessStartInfo psi = new ProcessStartInfo("powershell.exe",
+                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -EncodedCommand " + enc);
+            psi.UseShellExecute = false;
+            psi.CreateNoWindow = true;
+            psi.RedirectStandardOutput = true;
+            psi.RedirectStandardError = true;
+            psi.StandardOutputEncoding = Encoding.UTF8;
 
-            var psi = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -ExecutionPolicy Bypass -File \"" + path + "\"")
-            {
-                UseShellExecute = false,
-                RedirectStandardOutput = true,
-                CreateNoWindow = true
-            };
-            proc = Process.Start(psi);
+            proc = new Process();
+            proc.StartInfo = psi;
+            proc.ErrorDataReceived += (s, e) => { };
+            proc.Start();
+            proc.BeginErrorReadLine();
 
-            thread = new Thread(ReadLoop) { IsBackground = true, Name = "GpuMonitorReader" };
-            thread.Start();
+            reader = new Thread(ReadLoop);
+            reader.IsBackground = true;
+            reader.Start();
+            status = "ölçüm bekleniyor...";
         }
         catch (Exception e)
         {
-            lock (gate) { latest.status = "Baþlatýlamadý: " + e.Message; }
-            Debug.LogWarning("[GPU] Panel baþlatýlamadý: " + e.Message);
+            status = "PowerShell baþlatýlamadý";
+            Debug.LogWarning("[GPU] PowerShell baþlatýlamadý: " + e.Message);
         }
     }
 
-    void Start()
+    // Arka plan iþ parçacýðý: yalnýzca satýrlarý okur ve bir paket tamamlanýnca saklar.
+    private void ReadLoop()
     {
-        brain = FindFirstObjectByType<AgentBrain>();
-    }
-
-    void OnDisable()
-    {
-        stop = true;
-        try { if (proc != null && !proc.HasExited) proc.Kill(); } catch { }
-        proc = null;
-        thread = null;
-    }
-
-    void Update()
-    {
-        var kb = Keyboard.current;
-        if (kb != null && kb.f2Key.wasPressedThisFrame) visible = !visible;
-    }
-
-    // ---- Arka plan iþ parçacýðý: PowerShell çýktýsýný okur ----
-    void ReadLoop()
-    {
-        var engSum = new Dictionary<string, float>(); // "pid|engtype" -> toplam yüzde
-        var memByPid = new Dictionary<int, float>();   // pid -> MB
-        float total = -1f, used = -1f, tot = -1f;
-        int cycle = 0;
-
+        RawSnap cur = new RawSnap();
         try
         {
             string line;
-            while (!stop && proc != null && (line = proc.StandardOutput.ReadLine()) != null)
+            while (!stopping && (line = proc.StandardOutput.ReadLine()) != null)
             {
-                if (line.StartsWith("S|"))
+                if (line == "END")
                 {
-                    string[] p = line.Substring(2).Split(',');
-                    if (p.Length >= 3)
+                    lock (rawLock)
                     {
-                        float.TryParse(p[0], NumberStyles.Float, CultureInfo.InvariantCulture, out total);
-                        float.TryParse(p[1], NumberStyles.Float, CultureInfo.InvariantCulture, out used);
-                        float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out tot);
+                        latestRaw = cur;
+                        rawVersion++;
+                    }
+                    cur = new RawSnap();
+                    continue;
+                }
+
+                string[] p = line.Split('|');
+                if (p.Length == 0) continue;
+
+                if (p[0] == "E" && p.Length >= 6)
+                {
+                    int pid; float u;
+                    if (int.TryParse(p[1], out pid) && TryFloat(p[5], out u))
+                        cur.Engs.Add(new EngRow { Pid = pid, Luid = p[2], Inst = p[3], Type = p[4], Util = u });
+                }
+                else if (p[0] == "M" && p.Length >= 4)
+                {
+                    int pid; double b;
+                    if (int.TryParse(p[1], out pid) && double.TryParse(p[3], NumberStyles.Float, CultureInfo.InvariantCulture, out b))
+                        cur.Mems.Add(new MemRow { Pid = pid, Luid = p[2], Bytes = b });
+                }
+                else if (p[0] == "S" && p.Length >= 4)
+                {
+                    float a, b, c;
+                    if (TryFloat(p[1], out a) && TryFloat(p[2], out b) && TryFloat(p[3], out c))
+                    {
+                        cur.HasSmi = true;
+                        cur.SmiUtil = a;
+                        cur.SmiUsed = b;
+                        cur.SmiTotal = c;
                     }
                 }
-                else if (line.StartsWith("E|"))
-                {
-                    string[] p = line.Split('|');
-                    if (p.Length < 3) continue;
-                    Match mp = PidRx.Match(p[1]);
-                    Match me = EngRx.Match(p[1]);
-                    if (!mp.Success || !me.Success) continue;
-                    float v;
-                    if (!float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out v)) continue;
-                    string key = mp.Groups[1].Value + "|" + me.Groups[1].Value;
-                    float cur;
-                    engSum.TryGetValue(key, out cur);
-                    engSum[key] = cur + v;
-                }
-                else if (line.StartsWith("M|"))
-                {
-                    string[] p = line.Split('|');
-                    if (p.Length < 3) continue;
-                    Match mp = PidRx.Match(p[1]);
-                    if (!mp.Success) continue;
-                    float bytes;
-                    if (!float.TryParse(p[2], NumberStyles.Float, CultureInfo.InvariantCulture, out bytes)) continue;
-                    int pid = int.Parse(mp.Groups[1].Value);
-                    float cur;
-                    memByPid.TryGetValue(pid, out cur);
-                    memByPid[pid] = cur + bytes / 1048576f;
-                }
-                else if (line == "END")
-                {
-                    if (cycle++ % 3 == 0) RefreshOllamaPids();
-                    Publish(engSum, memByPid, total, used, tot);
-                    engSum.Clear();
-                    memByPid.Clear();
-                }
             }
         }
-        catch (Exception e)
-        {
-            if (!stop) lock (gate) { latest.status = "Okuma hatasý: " + e.Message; }
-        }
+        catch (Exception) { }
     }
 
-    void RefreshOllamaPids()
+    private static bool TryFloat(string s, out float v)
     {
-        var set = new HashSet<int>();
+        return float.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out v);
+    }
+
+    // ---------------------------------------------------------------
+    private void Update()
+    {
+        if (Keyboard.current != null && Keyboard.current.f2Key.wasPressedThisFrame) visible = !visible;
+
+        if (Time.unscaledTime >= nextPidRefresh)
+        {
+            nextPidRefresh = Time.unscaledTime + 3f;
+            RefreshModelPids();
+        }
+
+        RawSnap raw = null;
+        lock (rawLock)
+        {
+            if (rawVersion != processedVersion)
+            {
+                raw = latestRaw;
+                processedVersion = rawVersion;
+            }
+        }
+
+        if (raw != null) Compute(raw);
+    }
+
+    private void RefreshModelPids()
+    {
         try
         {
-            foreach (var p in Process.GetProcesses())
+            modelPids.Clear();
+            Process[] all = Process.GetProcesses();
+            for (int i = 0; i < all.Length; i++)
             {
-                try
-                {
-                    string n = p.ProcessName.ToLowerInvariant();
-                    if (n.StartsWith("ollama") || n.Contains("llama-server") || n.Contains("llama_server"))
-                        set.Add(p.Id);
-                }
-                catch { }
-                finally { p.Dispose(); }
+                string n = all[i].ProcessName.ToLowerInvariant();
+                if (n.StartsWith("ollama") || n.Contains("llama-server") || n.Contains("llama_server"))
+                    modelPids.Add(all[i].Id);
+                all[i].Dispose();
             }
         }
-        catch { }
-        lock (gate)
-        {
-            ollamaPids.Clear();
-            foreach (int id in set) ollamaPids.Add(id);
-        }
+        catch (Exception) { }
     }
 
-    void Publish(Dictionary<string, float> engSum, Dictionary<int, float> memByPid,
-                 float total, float used, float tot)
+    private void Compute(RawSnap raw)
     {
-        // Süreç baþýna GPU yüzdesi: motor türleri (3D, Compute, Copy...) arasýndaki en yükseði al
-        var pidUtil = new Dictionary<int, float>();
-        foreach (var kv in engSum)
+        // 1) Ayrýk GPU'yu seç: en çok ayrýlmýþ VRAM'e sahip adaptör
+        Dictionary<string, double> memByLuid = new Dictionary<string, double>();
+        for (int i = 0; i < raw.Mems.Count; i++)
         {
-            int pid = int.Parse(kv.Key.Substring(0, kv.Key.IndexOf('|')));
-            float cur;
-            pidUtil.TryGetValue(pid, out cur);
-            if (kv.Value > cur) pidUtil[pid] = kv.Value;
+            double cur;
+            memByLuid.TryGetValue(raw.Mems[i].Luid, out cur);
+            memByLuid[raw.Mems[i].Luid] = cur + raw.Mems[i].Bytes;
         }
 
-        var s = new Sample();
-        s.totalUtil = total;
-        s.memUsedMb = used;
-        s.memTotalMb = tot;
-        s.hasProcessData = engSum.Count > 0 || memByPid.Count > 0;
+        string luid = null;
+        double best = -1;
+        foreach (KeyValuePair<string, double> kv in memByLuid)
+            if (kv.Value > best) { best = kv.Value; luid = kv.Key; }
 
-        float v;
-        if (pidUtil.TryGetValue(unityPid, out v)) s.unityUtil = v;
-        if (memByPid.TryGetValue(unityPid, out v)) s.unityMemMb = v;
-
-        lock (gate)
+        // 2) Motor bazýnda topla: [toplam, unity, model] ve tür etiketi
+        Dictionary<string, float[]> inst = new Dictionary<string, float[]>();
+        Dictionary<string, string> instType = new Dictionary<string, string>();
+        for (int i = 0; i < raw.Engs.Count; i++)
         {
-            foreach (int id in ollamaPids)
+            EngRow e = raw.Engs[i];
+            if (luid != null && e.Luid != luid) continue;
+
+            string key = e.Luid + "|" + e.Inst;
+            float[] a;
+            if (!inst.TryGetValue(key, out a))
             {
-                if (pidUtil.TryGetValue(id, out v)) s.ollamaUtil += v;
-                if (memByPid.TryGetValue(id, out v)) s.ollamaMemMb += v;
+                a = new float[3];
+                inst[key] = a;
+                instType[key] = e.Type;
             }
-            s.ollamaFound = ollamaPids.Count > 0;
-            s.status = s.hasProcessData ? "" : "Süreç bazlý veri yok";
-            latest = s;
+
+            a[0] += e.Util;
+            if (e.Pid == unityPid) a[1] += e.Util;
+            else if (modelPids.Contains(e.Pid)) a[2] += e.Util;
         }
+
+        // 3) En meþgul motor = GPU toplamý
+        float total = 0f, uni = 0f, mod = 0f;
+        string engine = "-";
+        foreach (KeyValuePair<string, float[]> kv in inst)
+        {
+            if (kv.Value[0] > total)
+            {
+                total = kv.Value[0];
+                uni = kv.Value[1];
+                mod = kv.Value[2];
+                engine = instType[kv.Key];
+            }
+        }
+
+        total = Mathf.Min(100f, total);
+        uni = Mathf.Min(uni, total);
+        mod = Mathf.Min(mod, total - uni);
+        float other = Mathf.Max(0f, total - uni - mod);
+
+        // 4) VRAM (iþlem bazýnda, ayný adaptör)
+        double unityBytes = 0, modelBytes = 0;
+        for (int i = 0; i < raw.Mems.Count; i++)
+        {
+            MemRow m = raw.Mems[i];
+            if (luid != null && m.Luid != luid) continue;
+            if (m.Pid == unityPid) unityBytes += m.Bytes;
+            else if (modelPids.Contains(m.Pid)) modelBytes += m.Bytes;
+        }
+
+        float unityMb = (float)(unityBytes / 1048576.0);
+        float modelMb = (float)(modelBytes / 1048576.0);
+
+        // 5) Bölüm istatistikleri (ham, yumuþatýlmamýþ)
+        stSamples++;
+        stSumTotal += total;
+        stSumUnity += uni;
+        stSumModel += mod;
+        stPeakTotal = Mathf.Max(stPeakTotal, total);
+        stPeakUnity = Mathf.Max(stPeakUnity, uni);
+        stPeakModel = Mathf.Max(stPeakModel, mod);
+        stPeakModelVram = Mathf.Max(stPeakModelVram, modelMb);
+        if (raw.HasSmi) stPeakUsedVram = Mathf.Max(stPeakUsedVram, raw.SmiUsed);
+
+        // 6) Görüntü için kýsa pencere ortalamasý (üçü ayný örneklerden)
+        window.Enqueue(new[] { total, uni, mod });
+        while (window.Count > Mathf.Max(1, smoothingSamples)) window.Dequeue();
+
+        float sT = 0f, sU = 0f, sM = 0f;
+        foreach (float[] w in window) { sT += w[0]; sU += w[1]; sM += w[2]; }
+        int n = window.Count;
+        sT /= n; sU /= n; sM /= n;
+
+        GpuSample s = new GpuSample();
+        s.Valid = true;
+        s.Total = sT;
+        s.Unity = sU;
+        s.Model = sM;
+        s.Other = Mathf.Max(0f, sT - sU - sM);
+        s.Engine = engine;
+        s.UnityVramMb = unityMb;
+        s.ModelVramMb = modelMb;
+        s.UsedVramMb = raw.HasSmi ? raw.SmiUsed : 0f;
+        s.TotalVramMb = raw.HasSmi ? raw.SmiTotal : 0f;
+        s.SmiUtil = raw.HasSmi ? raw.SmiUtil : 0f;
+        Latest = s;
+
+        lastUpdateRealtime = Time.unscaledTime;
+        status = "ok";
     }
 
-    // ---- Çizim ----
-    void OnGUI()
+    // ---------------------------------------------------------------
+    // Deney düzeneði için bölüm istatistikleri
+    // ---------------------------------------------------------------
+    public void ResetStats()
+    {
+        stSamples = 0;
+        stSumTotal = stSumUnity = stSumModel = 0;
+        stPeakTotal = stPeakUnity = stPeakModel = 0f;
+        stPeakModelVram = stPeakUsedVram = 0f;
+    }
+
+    public GpuStats GetStats()
+    {
+        GpuStats g = new GpuStats();
+        g.Samples = stSamples;
+        if (stSamples > 0)
+        {
+            g.MeanTotal = (float)(stSumTotal / stSamples);
+            g.MeanUnity = (float)(stSumUnity / stSamples);
+            g.MeanModel = (float)(stSumModel / stSamples);
+        }
+        g.PeakTotal = stPeakTotal;
+        g.PeakUnity = stPeakUnity;
+        g.PeakModel = stPeakModel;
+        g.PeakModelVramMb = stPeakModelVram;
+        g.PeakUsedVramMb = stPeakUsedVram;
+        return g;
+    }
+
+    // ---------------------------------------------------------------
+    private void OnGUI()
     {
         if (!visible) return;
-        Sample s;
-        lock (gate) { s = latest; }
 
-        float h = 188f;
-        Rect box = new Rect(Screen.width - width - margin.x, margin.y, width, h);
-        GUI.Box(box, "GPU kullanýmý (F2: gizle)");
-        float x = box.x + 10f, w = box.width - 20f, y = box.y + 26f;
+        if (style == null)
+        {
+            style = new GUIStyle(GUI.skin.label);
+            style.richText = true;
+            style.wordWrap = false;
+        }
 
-        string t1 = s.totalUtil < 0f
-            ? "GPU toplam: veri yok"
-            : string.Format("GPU toplam: %{0:0}   VRAM {1:0.0}/{2:0.0} GB",
-                s.totalUtil, s.memUsedMb / 1024f, s.memTotalMb / 1024f);
-        Row(x, ref y, w, t1, s.totalUtil / 100f, new Color(0.75f, 0.75f, 0.75f));
+        GpuSample s = Latest;
+        float age = Time.unscaledTime - lastUpdateRealtime;
 
-        string t2 = s.hasProcessData
-            ? string.Format("Unity: GPU %{0:0}   VRAM {1:0} MB", s.unityUtil, s.unityMemMb)
-            : "Unity: veri yok";
-        Row(x, ref y, w, t2, s.unityUtil / 100f, new Color(0.35f, 0.75f, 1f));
+        StringBuilder sb = new StringBuilder(512);
+        sb.AppendLine("<b>GPU (F2 gizle/göster)</b>");
 
-        string t3;
-        if (!s.hasProcessData) t3 = "Model (Ollama): veri yok";
-        else if (!s.ollamaFound) t3 = "Model (Ollama): süreç yok";
-        else t3 = string.Format("Model (Ollama): GPU %{0:0}   VRAM {1:0} MB", s.ollamaUtil, s.ollamaMemMb);
-        Row(x, ref y, w, t3, s.ollamaUtil / 100f, new Color(1f, 0.6f, 0.25f));
+        if (!s.Valid)
+        {
+            sb.AppendLine("Veri yok: " + status);
+        }
+        else
+        {
+            sb.AppendLine("Toplam (" + s.Engine + " motoru): <b>%" + s.Total.ToString("0") + "</b>");
+            sb.AppendLine("  Unity: <b>%" + s.Unity.ToString("0") + "</b>   Model: <b>%" + s.Model.ToString("0")
+                          + "</b>   Diðer: %" + s.Other.ToString("0"));
+            sb.AppendLine("VRAM: " + (s.UsedVramMb / 1024f).ToString("0.0") + " / "
+                          + (s.TotalVramMb / 1024f).ToString("0.0") + " GB");
+            sb.AppendLine("  Unity: " + s.UnityVramMb.ToString("0") + " MB   Model: " + s.ModelVramMb.ToString("0") + " MB");
+            sb.AppendLine("<color=#9aa0a6>nvidia-smi GPU: %" + s.SmiUtil.ToString("0") + " (yalnýzca karþýlaþtýrma)</color>");
+            if (age > 3f) sb.AppendLine("<color=#ffb347>Veri " + age.ToString("0") + " sn eski</color>");
+        }
 
-        if (brain == null) brain = FindFirstObjectByType<AgentBrain>();
-        string b = brain == null ? "" : (brain.Busy ? "Ajan: modele soruyor (düþünüyor)" : "Ajan: boþta");
-        GUI.Label(new Rect(x, y, w, 20f), b);
-        y += 20f;
-        if (!string.IsNullOrEmpty(s.status))
-            GUI.Label(new Rect(x, y, w, 20f), s.status);
+        if (brain != null)
+            sb.Append("Ajan: " + (brain.Busy ? "<color=#ff8c8c>modele soruyor</color>" : "<color=#8cff9b>boþta</color>"));
+
+        float h = s.Valid ? 150f : 70f;
+        GUI.Box(new Rect(Screen.width - panelWidth - 10f, panelTop, panelWidth, h), GUIContent.none);
+        GUI.Label(new Rect(Screen.width - panelWidth - 2f, panelTop + 4f, panelWidth - 10f, h - 8f), sb.ToString(), style);
     }
 
-    void Row(float x, ref float y, float w, string text, float v01, Color c)
+    // ---------------------------------------------------------------
+    private void StopPowerShell()
     {
-        v01 = Mathf.Clamp01(v01);
-        GUI.Label(new Rect(x, y, w, 20f), text);
-        Rect bar = new Rect(x, y + 20f, w, 6f);
-        GUI.color = new Color(0f, 0f, 0f, 0.5f);
-        GUI.DrawTexture(bar, Texture2D.whiteTexture);
-        GUI.color = c;
-        GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * v01, bar.height), Texture2D.whiteTexture);
-        GUI.color = Color.white;
-        y += 34f;
+        stopping = true;
+        try
+        {
+            if (proc != null && !proc.HasExited) proc.Kill();
+        }
+        catch (Exception) { }
+        proc = null;
     }
+
+    private void OnDestroy() { StopPowerShell(); }
+    private void OnApplicationQuit() { StopPowerShell(); }
 }
