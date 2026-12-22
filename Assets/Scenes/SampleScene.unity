@@ -2168,6 +2168,91 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 79d87f58f064fbb4a8516eb52d744330, type: 3}
+--- !u!1 &1863026868
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1863026870}
+  - component: {fileID: 1863026869}
+  - component: {fileID: 1863026871}
+  m_Layer: 0
+  m_Name: EpisodeManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1863026869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1863026868}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4071fb84f06061449a5c283004ae952, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EpisodeManager
+  enemyPrefab: {fileID: 7149449544666525180, guid: 79d87f58f064fbb4a8516eb52d744330, type: 3}
+  condition: 1
+  episodes: 3
+  baseSeed: 1000
+  autoStart: 0
+  episodeSeconds: 60
+  waveTimes:
+  - 5
+  - 20
+  - 35
+  - 50
+  waveSizeMin: 2
+  waveSizeMax: 3
+  minSpawnDistanceFromPlayer: 4
+  spawnMargin: 1.5
+  pauseBetweenEpisodes: 3
+  idleWaitTimeout: 40
+  modelWaitTimeout: 180
+  botRoute:
+  - left_room
+  - center_room
+  - right_room
+  - center_room
+--- !u!4 &1863026870
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1863026868}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1863026871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1863026868}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2835d8a6daf76bd4582bd01bc36c14a5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AutoTestRunner
+  calibrationEpisodesPerLevel: 2
+  calibrationEpisodeSeconds: 90
+  calibrationBaseSeed: 2000
+  includeCompanionPilot: 1
+  autoStart: 0
 --- !u!1 &1877123358
 GameObject:
   m_ObjectHideFlags: 0
@@ -2837,3 +2922,4 @@ SceneRoots:
   - {fileID: 1524496626}
   - {fileID: 1767704227}
   - {fileID: 395447434}
+  - {fileID: 1863026870}

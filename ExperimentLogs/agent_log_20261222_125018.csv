@@ -1,0 +1,11 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode,request_time_s,player_hp_at_apply,enemies_targeting_at_apply,hp_drift,schema
+38.63,tick,heartbeat,,no_action,,No action needed,no_action,,2.169,false,84,0,Idle,v2_rules,36.456,84,0,0,v2
+68.711,tick,heartbeat,,no_action,,No action needed,no_action,,2.251,false,68,0,Idle,v2_rules,66.46,68,0,0,v2
+98.536,tick,heartbeat,,no_action,,no action needed,no_action,,2.073,false,68,0,Idle,v2_rules,96.462,68,0,0,v2
+128.824,tick,heartbeat,,no_action,,No action needed.,no_action,,2.36,false,68,0,Idle,v2_rules,126.463,68,0,0,v2
+158.557,tick,heartbeat,,no_action,,no action needed,no_action,,2.092,false,68,0,Idle,v2_rules,156.465,68,0,0,v2
+188.302,tick,heartbeat,,no_action,,no action needed,no_action,,1.834,false,68,0,Idle,v2_rules,186.467,68,0,0,v2
+218.28,tick,heartbeat,,no_action,,no action needed,no_action,,1.811,false,68,0,Idle,v2_rules,216.469,68,0,0,v2
+248.521,tick,heartbeat,,no_action,,no action needed,no_action,,2.049,false,68,0,Idle,v2_rules,246.472,68,0,0,v2
+278.413,tick,heartbeat,,no_action,,"No action needed, player healthy and no enemies targeting.",no_action,,1.94,false,68,0,Idle,v2_rules,276.472,68,0,0,v2
+308.46,tick,heartbeat,,no_action,,No action needed,no_action,,1.986,false,68,0,Idle,v2_rules,306.474,68,0,0,v2

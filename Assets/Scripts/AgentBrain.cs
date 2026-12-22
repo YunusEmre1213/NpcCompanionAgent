@@ -179,7 +179,7 @@ public class AgentBrain : MonoBehaviour
 
     public void RequestTick(string trigger)
     {
-        if (!autonomyEnabled || !ModelReady || NpcDead || Paused) return;
+        if (!autonomyEnabled || !ModelReady || NpcDead || Paused || !isActiveAndEnabled) return;
 
         if (Priority(trigger) >= Priority(pendingTrigger)) pendingTrigger = trigger;
         TryPump();
@@ -228,7 +228,7 @@ public class AgentBrain : MonoBehaviour
     // ---------------------------------------------------------------
     private void TryPump()
     {
-        if (pumping || warming || Paused) return;
+        if (pumping || warming || Paused || !isActiveAndEnabled) return;
 
         bool tickReady = pendingTrigger != null && Time.time >= nextAllowedTickTime;
         bool goalReady = goalActive && goalStepPending;

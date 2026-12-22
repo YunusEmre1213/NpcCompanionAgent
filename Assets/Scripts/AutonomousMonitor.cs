@@ -103,6 +103,18 @@ public class AutonomousMonitor : MonoBehaviour
         }
     }
 
+    // Deney düzeneði: zamanlayýcýlarý ve can geçmiþini sýfýrlar
+    public void ResetForEpisode()
+    {
+        timerRunning = false;
+        nextHeartbeat = 0f;
+        nextPoll = 0f;
+        nextLowHpEvent = 0f;
+        nextMultipleEvent = 0f;
+        nextHitEvent = 0f;
+        hpHistory.Clear();
+    }
+
     private void EnsurePlayer()
     {
         if (player != null) return;
@@ -145,6 +157,9 @@ public class AutonomousMonitor : MonoBehaviour
     // Can deðiþince çaðrýlýr: kýsa sürede çok can kaybý = "player_hit" olayý
     private void OnPlayerHealthChanged(float current, float max)
     {
+        // yoldaþ kapalýyken (yoldaþsýz deney koþulu) olaylarý yok say
+        if (!isActiveAndEnabled) return;
+
         float now = Time.time;
         hpHistory.Add(new Vector2(now, current));
         hpHistory.RemoveAll(p => now - p.x > hitWindowSeconds);

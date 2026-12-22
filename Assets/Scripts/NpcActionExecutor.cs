@@ -349,6 +349,29 @@ public class NpcActionExecutor : MonoBehaviour
         return best;
     }
 
+    // Deney düzeneði: eylem durumunu sýfýrlar ve yoldaþý verilen noktaya taþýr
+    public void ResetForEpisode(Vector3 position, Quaternion rotation)
+    {
+        Current = NpcAction.Idle;
+        enemyTarget = null;
+        targetRoomId = null;
+        nextHealTime = 0f;
+        nextTick = 0f;
+
+        if (agent.enabled && agent.isOnNavMesh)
+        {
+            agent.ResetPath();
+            agent.Warp(position);
+        }
+        else
+        {
+            transform.position = position;
+        }
+
+        transform.rotation = rotation;
+    }
+
+
     private void Finish(string message)
     {
         NpcAction ended = Current;
