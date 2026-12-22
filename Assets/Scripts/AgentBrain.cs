@@ -24,6 +24,11 @@ public class AgentBrain : MonoBehaviour
     [Tooltip("Ayný mesaj bu süre içinde tekrar gösterilmez.")]
     [SerializeField] private float sayRepeatSeconds = 15f;
 
+    [Header("Çok adýmlý komutlar (B)")]
+    [SerializeField] private bool multiStepGoals = false;
+    [SerializeField] private int maxGoalSteps = 4;
+    [SerializeField] private float goalTimeoutSeconds = 90f;
+
     public event Action<string> Logged;
     public event Action<DecisionRecord> Decided;
 
@@ -44,6 +49,17 @@ public class AgentBrain : MonoBehaviour
         get => agenticAutonomy;
         set => agenticAutonomy = value;
     }
+
+    public bool MultiStepGoals
+    {
+        get => multiStepGoals;
+        set => multiStepGoals = value;
+    }
+
+    public bool GoalActive => goalActive;
+    public string GoalText => goalActive ? goalText : "";
+    public int GoalStep => goalStep;
+    public int MaxGoalSteps => maxGoalSteps;
 
     public bool ModelReady { get; private set; }
     public bool Busy => warming || inFlight;
@@ -69,6 +85,19 @@ public class AgentBrain : MonoBehaviour
 
     private string lastSaid = "";
     private float lastSaidTime = -999f;
+
+    // Hedef (çok adýmlý komut) durumu
+    private bool goalActive;
+    private string goalText = "";
+    private int goalStep;                    // baþlatýlan adým sayýsý
+    private float goalLastProgress;
+    private bool goalInFlight;               // hedef adýmý için model isteði sürüyor
+    private bool goalWaitingForAction;       // hedefin eylemi çalýþýyor, bitmesi bekleniyor
+    private bool goalMoreStepsExpected;      // model "bu eylemden sonra iþ var" dedi
+    private bool goalStepPending;            // sýradaki adým için model çaðrýlmalý
+    private NpcAction goalExpectedAction = NpcAction.Idle;
+    private string goalLastResult = "";
+    private readonly List<string> goalSteps = new List<string>();
 
     private struct MemoryItem
     {
@@ -96,6 +125,16 @@ public class AgentBrain : MonoBehaviour
         npcHealth = GetComponent<Health>();
     }
 
+    private void OnEnable()
+    {
+        npc.ActionFinished += OnNpcActionFinished;
+    }
+
+    private void OnDisable()
+    {
+        if (npc != null) npc.ActionFinished -= OnNpcActionFinished;
+    }
+
     private void Start()
     {
         StartCoroutine(Warmup());
@@ -103,7 +142,11 @@ public class AgentBrain : MonoBehaviour
 
     private void Update()
     {
-        if (pendingTrigger != null || commands.Count > 0) TryPump();
+        if (pendingTrigger != null || commands.Count > 0 || goalStepPending) TryPump();
+
+        // Hedef çok uzun süredir ilerlemiyorsa iptal et
+        if (goalActive && !inFlight && !goalInFlight && Time.time - goalLastProgress > goalTimeoutSeconds)
+            FinishGoal("goal_aborted", "timeout");
     }
 
     // ---------------------------------------------------------------
@@ -149,14 +192,16 @@ public class AgentBrain : MonoBehaviour
     }
 
     // ---------------------------------------------------------------
-    // Ýstek sýrasý: tek seferde tek model isteði, komutlar önce
+    // Ýstek sýrasý: tek seferde tek model isteði.
+    // Öncelik: oyuncu komutu > hedef adýmý > otonom tick
     // ---------------------------------------------------------------
     private void TryPump()
     {
         if (pumping || warming) return;
 
         bool tickReady = pendingTrigger != null && Time.time >= nextAllowedTickTime;
-        if (commands.Count > 0 || tickReady) StartCoroutine(Pump());
+        bool goalReady = goalActive && goalStepPending;
+        if (commands.Count > 0 || goalReady || tickReady) StartCoroutine(Pump());
     }
 
     private IEnumerator Pump()
@@ -168,6 +213,7 @@ public class AgentBrain : MonoBehaviour
             if (NpcDead)
             {
                 pendingTrigger = null;
+                if (goalActive) FinishGoal("goal_aborted", "npc_dead");
                 if (commands.Count == 0) break;
 
                 string ignored = commands.Dequeue();
@@ -179,6 +225,15 @@ public class AgentBrain : MonoBehaviour
             if (commands.Count > 0)
             {
                 yield return RunCommand(commands.Dequeue());
+            }
+            else if (goalActive && goalStepPending)
+            {
+                if (goalStep >= maxGoalSteps)
+                {
+                    FinishGoal("goal_aborted", "max_steps");
+                    continue;
+                }
+                yield return RunGoalStep();
             }
             else if (pendingTrigger != null && Time.time >= nextAllowedTickTime)
             {
@@ -226,6 +281,15 @@ public class AgentBrain : MonoBehaviour
     // ---------------------------------------------------------------
     private IEnumerator RunCommand(string cmd)
     {
+        // Çok adýmlý mod: komut bir hedef olur, eski hedef iptal edilir
+        if (multiStepGoals)
+        {
+            if (goalActive) FinishGoal("goal_aborted", "replaced by new command");
+            StartGoal(cmd);
+            yield return RunGoalStep();
+            yield break;
+        }
+
         Snapshot snap = TakeSnapshot();
         string userContent = "WORLD_STATE: " + BuildStateJson() + "\nPLAYER_COMMAND: " + cmd;
 
@@ -286,6 +350,208 @@ public class AgentBrain : MonoBehaviour
     }
 
     // ---------------------------------------------------------------
+    // Hedef (çok adýmlý komut) döngüsü
+    // ---------------------------------------------------------------
+    private void StartGoal(string text)
+    {
+        goalActive = true;
+        goalText = text;
+        goalStep = 0;
+        goalSteps.Clear();
+        goalLastResult = "";
+        goalWaitingForAction = false;
+        goalStepPending = false;
+        goalMoreStepsExpected = false;
+        goalInFlight = false;
+        goalExpectedAction = NpcAction.Idle;
+        goalLastProgress = Time.time;
+    }
+
+    private IEnumerator RunGoalStep()
+    {
+        goalStepPending = false;
+        goalStep++;
+        goalLastProgress = Time.time;
+
+        Snapshot snap = TakeSnapshot();
+        string userContent = "WORLD_STATE: " + BuildStateJson() +
+                             "\nPLAYER_GOAL: " + goalText +
+                             "\nGOAL_STEP: " + goalStep + " of " + maxGoalSteps +
+                             BuildGoalHistoryText();
+        if (goalStep > 1 && !string.IsNullOrEmpty(goalLastResult))
+            userContent += "\nLAST_ACTION_RESULT: " + goalLastResult;
+
+        Debug.Log("[GOAL-INPUT] " + userContent);
+
+        ChatResult r = null;
+        inFlight = true;
+        goalInFlight = true;
+        yield return client.Chat(userContent, res => r = res, false, PromptKind.Goal);
+        goalInFlight = false;
+        inFlight = false;
+
+        ApplyGoalResult(r, snap);
+    }
+
+    private string BuildGoalHistoryText()
+    {
+        if (goalSteps.Count == 0) return "\nSTEPS_SO_FAR: (none)";
+
+        string s = "\nSTEPS_SO_FAR:";
+        for (int i = 0; i < goalSteps.Count; i++) s += "\n- " + goalSteps[i];
+        return s;
+    }
+
+    private void ApplyGoalResult(ChatResult r, Snapshot snap)
+    {
+        if (!goalActive) return; // hedef bu arada bitti (örneðin NPC öldü)
+
+        string trig = "step " + goalStep + "/" + maxGoalSteps;
+        if (goalStep > 1 && !string.IsNullOrEmpty(goalLastResult)) trig += " after: " + Shorten(goalLastResult, 80);
+
+        DecisionRecord d = NewRecord("goal_step", trig, goalText, r, snap);
+        d.PromptMode = "goal";
+        string tag = "HEDEF[" + goalStep + "/" + maxGoalSteps + "] ";
+
+        if (r == null || !r.Ok)
+        {
+            string err = r != null ? r.Error : "yanýt yok";
+            Report(tag + "model hatasý: " + err);
+            Finish(d, ErrorOutcome(r), err);
+            FinishGoal("goal_failed", err);
+            return;
+        }
+
+        string time = r.Seconds.ToString("0.0") + " sn";
+        string why = string.IsNullOrEmpty(r.Reason) ? "" : " · " + r.Reason;
+        string src = r.FromText ? " [metinden okundu]" : "";
+        LogThinking(r);
+
+        if (string.IsNullOrEmpty(r.ToolName))
+        {
+            Report(tag + "araç çaðýrmadý (" + time + "): " + Shorten(r.Content, 100));
+            Finish(d, "no_tool", Shorten(r.Content, 100));
+            FinishGoal("goal_failed", "no tool");
+            return;
+        }
+
+        if (r.ToolName == "goal_complete")
+        {
+            Report(tag + "goal_complete" + why + " · " + time);
+            Finish(d, "goal_complete", "");
+            FinishGoal("goal_done", "model: goal_complete");
+            return;
+        }
+
+        if (r.ToolName == "refuse" || r.ToolName == "no_action")
+        {
+            Report(tag + r.ToolName + why + " · " + time);
+            Finish(d, r.ToolName, "");
+            FinishGoal("goal_refused", r.Reason ?? "");
+            return;
+        }
+
+        string call = string.IsNullOrEmpty(r.Room) ? r.ToolName + "()" : r.ToolName + "(" + r.Room + ")";
+        string more = IsFiniteGoalTool(r.ToolName) ? " · devam: " + (r.MoreSteps ? "evet" : "hayýr") : "";
+        Report(tag + call + why + more + " · " + time + src);
+
+        ActionResult ar = npc.Execute(r.ToolName, r.Room);
+        if (ar.Ok)
+        {
+            currentSource = "player";
+            Finish(d, "executed", ar.Message);
+            goalSteps.Add("step " + goalStep + ": " + call);
+
+            if (!IsFiniteGoalTool(r.ToolName))
+            {
+                // follow / hold / assist süregelen durumlardýr: hedef burada biter
+                FinishGoal("goal_done", "terminal action " + r.ToolName);
+            }
+            else
+            {
+                goalWaitingForAction = true;
+                goalMoreStepsExpected = r.MoreSteps;
+                goalExpectedAction = MapGoalAction(r.ToolName);
+                goalLastProgress = Time.time;
+            }
+        }
+        else
+        {
+            // Yürütücü reddetti: ajan sonucu görüp yeniden planlasýn (adým sýnýrý korur)
+            Report("  yürütücü: " + ar.Message);
+            Finish(d, "rejected_executor", ar.Message);
+            goalSteps.Add("step " + goalStep + ": " + call + " -> REJECTED: " + ar.Message);
+            goalLastResult = call + " rejected: " + ar.Message;
+            goalWaitingForAction = false;
+            goalStepPending = true;
+        }
+    }
+
+    // Yürütücü bir eylemi bitirince çaðrýlýr
+    private void OnNpcActionFinished(NpcAction ended, string room, string message)
+    {
+        if (!goalActive) return;
+
+        string what = ended + (string.IsNullOrEmpty(room) ? "" : "(" + room + ")");
+        goalLastResult = what + " finished: " + message;
+        goalLastProgress = Time.time;
+
+        bool ownAction = goalWaitingForAction && ended == goalExpectedAction;
+
+        if (ownAction && goalSteps.Count > 0)
+            goalSteps[goalSteps.Count - 1] += " => " + message;
+        else
+            goalSteps.Add("(interrupt) " + what + " finished: " + message);
+
+        // Model isteði sürerken gelen olay yalnýzca kaydedilir (çift adým olmasýn)
+        if (goalInFlight) return;
+
+        goalWaitingForAction = false;
+
+        if (ownAction && !goalMoreStepsExpected)
+        {
+            FinishGoal("goal_done", goalLastResult);
+            return;
+        }
+
+        goalStepPending = true;
+    }
+
+    private void FinishGoal(string outcome, string detail)
+    {
+        if (!goalActive) return;
+
+        DecisionRecord e = NewRecord("goal_end", "steps=" + goalStep, goalText, null, TakeSnapshot());
+        e.PromptMode = "goal";
+
+        goalActive = false;
+        goalWaitingForAction = false;
+        goalStepPending = false;
+        goalInFlight = false;
+
+        Report("HEDEF bitti: " + outcome + (string.IsNullOrEmpty(detail) ? "" : " (" + Shorten(detail, 80) + ")"));
+        Finish(e, outcome, detail);
+        goalSteps.Clear();
+    }
+
+    // Süresi biten (bitiþi olan) hedef araçlarý: eylem bitince sonuç gelir.
+    private static bool IsFiniteGoalTool(string tool)
+    {
+        return tool == "go_to" || tool == "attack_in_room" || tool == "heal_player";
+    }
+
+    private static NpcAction MapGoalAction(string tool)
+    {
+        switch (tool)
+        {
+            case "go_to": return NpcAction.GoTo;
+            case "attack_in_room": return NpcAction.AttackInRoom;
+            case "heal_player": return NpcAction.HealPlayer;
+            default: return NpcAction.Idle;
+        }
+    }
+
+    // ---------------------------------------------------------------
     // Otonom karar
     // ---------------------------------------------------------------
     private IEnumerator RunTick(string trigger)
@@ -315,7 +581,8 @@ public class AgentBrain : MonoBehaviour
 
         ChatResult r = null;
         inFlight = true;
-        yield return client.Chat(userContent, res => r = res, false, agenticAutonomy);
+        yield return client.Chat(userContent, res => r = res, false,
+            agenticAutonomy ? PromptKind.Autonomous : PromptKind.Command);
         inFlight = false;
 
         nextAllowedTickTime = Time.time + minSecondsBetweenTicks;
@@ -576,8 +843,9 @@ public class AgentBrain : MonoBehaviour
     {
         if (d.Outcome == "error" || d.Outcome == "timeout" || d.Outcome == "truncated"
             || d.Outcome == "npc_dead" || d.Outcome == "skipped_stale") return;
+        if (d.Source == "goal_end") return;
 
-        string who = d.Source == "command"
+        string who = (d.Source == "command" || d.Source == "goal_step")
             ? "player order \"" + Shorten(d.Input, 40) + "\""
             : "autonomous (" + d.Trigger + ")";
 

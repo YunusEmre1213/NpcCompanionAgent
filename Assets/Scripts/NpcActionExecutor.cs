@@ -42,7 +42,8 @@ public class NpcActionExecutor : MonoBehaviour
     };
 
     public event Action<string> Logged;
-
+    // Eylem bittiðinde (bitiþ nedeniyle) yayýlýr: (biten eylem, hedef oda, sonuç metni)
+    public event Action<NpcAction, string, string> ActionFinished;
     public NpcAction Current { get; private set; } = NpcAction.Idle;
     public string TargetRoom => targetRoomId;
     public float HealCooldownLeft => Mathf.Max(0f, nextHealTime - Time.time);
@@ -350,10 +351,15 @@ public class NpcActionExecutor : MonoBehaviour
 
     private void Finish(string message)
     {
+        NpcAction ended = Current;
+        string room = targetRoomId;
+
         Current = NpcAction.Idle;
         enemyTarget = null;
         if (agent.hasPath) agent.ResetPath();
         Report("finished: " + message);
+
+        ActionFinished?.Invoke(ended, room, message);
     }
 
     private void Report(string message)

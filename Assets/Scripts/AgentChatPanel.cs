@@ -58,7 +58,7 @@ public class AgentChatPanel : MonoBehaviour
         }
 
         const float w = 560f;
-        const float h = 380f;
+        const float h = 420f;
 
         GUILayout.BeginArea(new Rect(10f, Screen.height - h - 10f, w, h), GUI.skin.box);
 
@@ -77,6 +77,14 @@ public class AgentChatPanel : MonoBehaviour
 
         brain.AgenticAutonomy = GUILayout.Toggle(brain.AgenticAutonomy,
              brain.AgenticAutonomy ? "Hedef-temelli otonom (v3): AÇIK" : "Hedef-temelli otonom (v3): kapalý (kural tabanlý istem)");
+
+        brain.MultiStepGoals = GUILayout.Toggle(brain.MultiStepGoals,
+             brain.MultiStepGoals ? "Çok adýmlý komutlar (B): AÇIK" : "Çok adýmlý komutlar (B): kapalý (tek adýmlý komut)");
+
+        // Satýr her zaman çizilir (IMGUI kontrol sayýsý sabit kalsýn)
+        GUILayout.Label(brain.GoalActive
+            ? "Hedef: \"" + brain.GoalText + "\" (adým " + brain.GoalStep + "/" + brain.MaxGoalSteps + ")"
+            : " ");
 
         GUILayout.BeginHorizontal();
         autoScroll = GUILayout.Toggle(autoScroll, "Otomatik kaydýr", GUILayout.Width(130f));

@@ -1,0 +1,8 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode,request_time_s,player_hp_at_apply,enemies_targeting_at_apply,hp_drift,schema
+6.23,command,,yanıma gel,follow_player,,come to player,executed,following player,1.777,false,100,0,Idle,v2_rules,4.448,100,0,0,v2
+18.229,goal_step,step 1/4,sol odayı temizle sonra bana dön,attack_in_room,left_room,clear left room,executed,AttackInRoom left_room,3.664,false,100,0,FollowPlayer,goal,14.563,100,0,0,v2
+26.946,goal_step,step 2/4 after: AttackInRoom(left_room) finished: room left_room is clear,sol odayı temizle sonra bana dön,go_to,center_room,go to player's room,executed,GoTo center_room,3.947,false,100,0,Idle,goal,22.998,100,0,0,v2
+28.814,goal_end,steps=2,sol odayı temizle sonra bana dön,,,,goal_done,GoTo(center_room) finished: arrived at center_room,0,false,100,0,Idle,goal,28.814,100,0,0,v2
+33.451,tick,heartbeat,,no_action,,"Player is fine, no action needed.",no_action,,2.309,false,100,0,Idle,v2_rules,31.14,100,0,0,v2
+36.731,goal_step,step 1/4,sağ odaya git sonra oradaki düşmanları öldür,go_to,right_room,go to right room,executed,GoTo right_room,3.277,false,100,0,Idle,goal,33.451,100,0,0,v2
+43.092,goal_step,step 2/4 after: GoTo(right_room) finished: arrived at right_room,sağ odaya git sonra oradaki düşmanları öldür,attack_in_room,right_room,kill enemies in right room,executed,AttackInRoom right_room,3.949,false,100,0,Idle,goal,39.142,100,0,0,v2

@@ -8,6 +8,8 @@ using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
 
+public enum PromptKind { Command, Autonomous, Goal }
+
 [Serializable] public class OllamaToolArgs { public string room; public string reason; public string message; }
 [Serializable] public class OllamaToolFunction { public string name; public OllamaToolArgs arguments; }
 [Serializable] public class OllamaToolCall { public OllamaToolFunction function; }
@@ -40,7 +42,8 @@ public class ChatResult
     public string Thinking = "";
     public bool FromText;
     public float Seconds;
-    public int NextCheck; // ajanýn seçtiði sonraki kontrol süresi (sn), 0 = seçmedi
+    public int NextCheck;         // ajanýn seçtiði sonraki kontrol süresi (sn), 0 = seçmedi
+    public bool MoreSteps;        // hedef modu: bu eylemden sonra hedefin devam etmesi gerekiyor mu
 }
 
 public class OllamaClient : MonoBehaviour
@@ -63,8 +66,10 @@ public class OllamaClient : MonoBehaviour
 
     private string systemPrompt = "";
     private string autoPrompt = "";
+    private string goalPrompt = "";
     private string toolsJson = "[]";
     private string autoToolsJson = "";
+    private string goalToolsJson = "";
 
     private void Awake()
     {
@@ -72,11 +77,15 @@ public class OllamaClient : MonoBehaviour
         toolsJson = ReadStreamingFile("tools.json");
         autoPrompt = ReadStreamingFile("system_prompt_auto.txt");
         autoToolsJson = ReadStreamingFile("tools_auto.json");
+        goalPrompt = ReadStreamingFile("system_prompt_goal.txt");
+        goalToolsJson = ReadStreamingFile("tools_goal.json");
 
         if (string.IsNullOrWhiteSpace(autoPrompt))
             Debug.LogWarning("[OLLAMA] system_prompt_auto.txt bulunamadý, v3 modu eski istemi kullanýr.");
         if (string.IsNullOrWhiteSpace(autoToolsJson))
             Debug.LogWarning("[OLLAMA] tools_auto.json bulunamadý, v3 modu tools.json kullanýr (next_check_seconds yok).");
+        if (string.IsNullOrWhiteSpace(goalPrompt) || string.IsNullOrWhiteSpace(goalToolsJson))
+            Debug.LogWarning("[OLLAMA] system_prompt_goal.txt veya tools_goal.json bulunamadý, çok adýmlý mod eski komut istemini kullanýr.");
         if (string.IsNullOrWhiteSpace(systemPrompt) || string.IsNullOrWhiteSpace(toolsJson))
             Debug.LogError("[OLLAMA] StreamingAssets içinde system_prompt.txt veya tools.json bulunamadý/boþ.");
     }
@@ -87,12 +96,12 @@ public class OllamaClient : MonoBehaviour
         return File.Exists(path) ? File.ReadAllText(path, Encoding.UTF8) : "";
     }
 
-    public IEnumerator Chat(string userContent, Action<ChatResult> onDone, bool isWarmup = false, bool useAutonomousPrompt = false)
+    public IEnumerator Chat(string userContent, Action<ChatResult> onDone, bool isWarmup = false, PromptKind kind = PromptKind.Command)
     {
         ChatResult result = new ChatResult();
         float start = Time.realtimeSinceStartup;
 
-        byte[] body = Encoding.UTF8.GetBytes(BuildRequest(userContent, useAutonomousPrompt));
+        byte[] body = Encoding.UTF8.GetBytes(BuildRequest(userContent, kind));
 
         using (UnityWebRequest req = new UnityWebRequest(baseUrl.TrimEnd('/') + "/api/chat", "POST"))
         {
@@ -121,8 +130,23 @@ public class OllamaClient : MonoBehaviour
         onDone?.Invoke(result);
     }
 
-    private string BuildRequest(string userContent, bool useAutonomousPrompt)
+    private string BuildRequest(string userContent, PromptKind kind)
     {
+        string prompt = systemPrompt;
+        string tools = toolsJson;
+
+        switch (kind)
+        {
+            case PromptKind.Autonomous:
+                if (!string.IsNullOrWhiteSpace(autoPrompt)) prompt = autoPrompt;
+                if (!string.IsNullOrWhiteSpace(autoToolsJson)) tools = autoToolsJson;
+                break;
+            case PromptKind.Goal:
+                if (!string.IsNullOrWhiteSpace(goalPrompt)) prompt = goalPrompt;
+                if (!string.IsNullOrWhiteSpace(goalToolsJson)) tools = goalToolsJson;
+                break;
+        }
+
         StringBuilder sb = new StringBuilder(4096);
         sb.Append("{\"model\":\"").Append(JsonEscape(model)).Append("\"");
         sb.Append(",\"stream\":false");
@@ -134,10 +158,6 @@ public class OllamaClient : MonoBehaviour
         if (numPredict > 0) sb.Append(",\"num_predict\":").Append(numPredict);
         sb.Append("}");
         sb.Append(",\"messages\":[");
-
-        string prompt = (useAutonomousPrompt && !string.IsNullOrWhiteSpace(autoPrompt)) ? autoPrompt : systemPrompt;
-        string tools = (useAutonomousPrompt && !string.IsNullOrWhiteSpace(autoToolsJson)) ? autoToolsJson : toolsJson;
-
         sb.Append("{\"role\":\"system\",\"content\":\"").Append(JsonEscape(prompt)).Append("\"},");
         sb.Append("{\"role\":\"user\",\"content\":\"").Append(JsonEscape(userContent)).Append("\"}");
         sb.Append("]");
@@ -171,6 +191,7 @@ public class OllamaClient : MonoBehaviour
         result.Content = resp.message.content ?? "";
         result.Thinking = resp.message.thinking ?? "";
         result.NextCheck = ExtractNextCheck(text, result.Content);
+        result.MoreSteps = ExtractMoreSteps(text, result.Content);
 
         // Normal yol: Ollama araç çaðrýsýný ayrýþtýrdý
         if (resp.message.tool_calls != null && resp.message.tool_calls.Count > 0)
@@ -228,6 +249,19 @@ public class OllamaClient : MonoBehaviour
 
         int n;
         return (m.Success && int.TryParse(m.Groups[1].Value, out n)) ? n : 0;
+    }
+
+    // more_steps_needed deðerini ham yanýttan okur (boolean ya da "true"/"false" metni olabilir).
+    private static bool ExtractMoreSteps(string rawJson, string content)
+    {
+        Match m = Regex.Match(content ?? "", @"<parameter=more_steps_needed>\s*(true|false)", RegexOptions.IgnoreCase);
+        if (!m.Success)
+        {
+            MatchCollection all = Regex.Matches(rawJson ?? "", "\"more_steps_needed\"\\s*:\\s*\"?(true|false)", RegexOptions.IgnoreCase);
+            if (all.Count > 0) m = all[all.Count - 1];
+        }
+
+        return m.Success && m.Groups[1].Value.ToLowerInvariant() == "true";
     }
 
     private static string JsonEscape(string s)
