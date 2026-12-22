@@ -1,0 +1,5 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode,request_time_s,player_hp_at_apply,enemies_targeting_at_apply,hp_drift,schema
+32.251,command,,sol odaya saldır,attack_in_room,left_room,Attack left room,executed,AttackInRoom left_room,2.521,false,100,0,Idle,v2_rules,29.721,100,0,0,v2
+62.449,tick,player_hit,,no_action,,"No action needed, player not critically injured and no enemy targeting player.",no_action,,2.915,false,70,0,Idle,v2_rules,59.531,10,0,-60,v2
+68.296,tick,player_low_hp,,heal_player,,player low hp,executed,going to heal player,1.843,false,10,0,Idle,v2_rules,66.452,10,0,0,v2
+76.408,tick,player_low_hp,,no_action,,player low hp but cannot heal,no_action,,4.111,false,35,0,Idle,v2_rules,72.297,35,0,0,v2

@@ -15,6 +15,8 @@ public class AgentBrain : MonoBehaviour
     [SerializeField] private bool autonomyEnabled = true;
     [SerializeField] private float minSecondsBetweenTicks = 4f;
     [SerializeField] private float emergencyHpRatio = 0.35f;
+    [Tooltip("player_hit tetikleyicisi, son vurulmadan bu kadar saniye sonra bayat sayýlýr.")]
+    [SerializeField] private float staleHitSeconds = 10f;
 
     [Header("Hedef-temelli otonom mod (v3)")]
     [SerializeField] private bool agenticAutonomy = false;
@@ -45,6 +47,9 @@ public class AgentBrain : MonoBehaviour
     private static readonly HashSet<string> AutonomousAllowed =
         new HashSet<string> { "heal_player", "assist_player", "follow_player" };
 
+    // multiple_enemies tetikleyicisinin eþiði (AutonomousMonitor ile ayný olmalý)
+    private const int MultipleEnemiesMin = 2;
+
     private NpcActionExecutor npc;
     private Health npcHealth;
     private OllamaClient client;
@@ -61,6 +66,15 @@ public class AgentBrain : MonoBehaviour
     {
         public float At;
         public string Text;
+    }
+
+    // Model isteði gönderildiði andaki durum (ajanýn gördüðü durum)
+    private struct Snapshot
+    {
+        public float At;
+        public float PlayerHp;
+        public int EnemiesTargeting;
+        public string NpcAction;
     }
 
     private readonly List<MemoryItem> memory = new List<MemoryItem>();
@@ -150,7 +164,7 @@ public class AgentBrain : MonoBehaviour
 
                 string ignored = commands.Dequeue();
                 Report("NPC öldü, komut yok sayýldý: " + ignored);
-                Finish(NewRecord("command", "", ignored, null), "npc_dead", "NPC öldü");
+                Finish(NewRecord("command", "", ignored, null, TakeSnapshot()), "npc_dead", "NPC öldü");
                 continue;
             }
 
@@ -204,6 +218,7 @@ public class AgentBrain : MonoBehaviour
     // ---------------------------------------------------------------
     private IEnumerator RunCommand(string cmd)
     {
+        Snapshot snap = TakeSnapshot();
         string userContent = "WORLD_STATE: " + BuildStateJson() + "\nPLAYER_COMMAND: " + cmd;
 
         ChatResult r = null;
@@ -211,12 +226,12 @@ public class AgentBrain : MonoBehaviour
         yield return client.Chat(userContent, res => r = res);
         inFlight = false;
 
-        ApplyCommandResult(r, cmd);
+        ApplyCommandResult(r, cmd, snap);
     }
 
-    private void ApplyCommandResult(ChatResult r, string cmd)
+    private void ApplyCommandResult(ChatResult r, string cmd, Snapshot snap)
     {
-        DecisionRecord d = NewRecord("command", "", cmd, r);
+        DecisionRecord d = NewRecord("command", "", cmd, r, snap);
 
         if (r == null || !r.Ok)
         {
@@ -267,6 +282,19 @@ public class AgentBrain : MonoBehaviour
     // ---------------------------------------------------------------
     private IEnumerator RunTick(string trigger)
     {
+        // Tetikleyici sýraya girdiðinden beri durum deðiþmiþ olabilir: bayatsa model çaðrýlmaz
+        string staleWhy;
+        if (!TriggerStillValid(trigger, out staleWhy))
+        {
+            string staleTag = "OTONOM" + (agenticAutonomy ? "-v3" : "") + "[" + trigger + "] ";
+            Report(staleTag + "bayat tetikleyici, model çaðrýlmadý: " + staleWhy);
+
+            DecisionRecord ds = NewRecord("tick", trigger, "", null, TakeSnapshot());
+            Finish(ds, "skipped_stale", staleWhy);
+            yield break;
+        }
+
+        Snapshot snap = TakeSnapshot();
         string userContent = "WORLD_STATE: " + BuildStateJson() +
                              "\nAUTONOMOUS_TICK: no player order. Decide if the companion should act now. trigger=" + trigger;
 
@@ -283,13 +311,60 @@ public class AgentBrain : MonoBehaviour
         inFlight = false;
 
         nextAllowedTickTime = Time.time + minSecondsBetweenTicks;
-        ApplyTickResult(r, trigger);
+        ApplyTickResult(r, trigger, snap);
     }
 
-    private void ApplyTickResult(ChatResult r, string trigger)
+    // Tetikleyici hâlâ anlamlý mý? (durum deðiþmiþse gereksiz model çaðrýsýný önler)
+    private bool TriggerStillValid(string trigger, out string why)
+    {
+        why = "";
+        Unit p = Unit.FindNearest(transform.position, FactionType.Player, 9999f);
+        if (p == null)
+        {
+            why = "oyuncu yok";
+            return false;
+        }
+
+        switch (trigger)
+        {
+            case "player_low_hp":
+                {
+                    if (p.Health.Normalized > emergencyHpRatio)
+                    {
+                        why = "oyuncu caný eþiðin üstünde (%" + Mathf.RoundToInt(p.Health.Normalized * 100f) + ")";
+                        return false;
+                    }
+                    break;
+                }
+            case "multiple_enemies":
+                {
+                    int n = CountEnemiesTargeting(p);
+                    if (n < MultipleEnemiesMin)
+                    {
+                        why = "oyuncuyu hedefleyen düþman sayýsý " + n;
+                        return false;
+                    }
+                    break;
+                }
+            case "player_hit":
+                {
+                    float since = Time.time - p.Health.LastDamagedTime;
+                    if (since > staleHitSeconds)
+                    {
+                        why = "son vurulmadan " + since.ToString("0.0") + " sn geçti";
+                        return false;
+                    }
+                    break;
+                }
+        }
+
+        return true;
+    }
+
+    private void ApplyTickResult(ChatResult r, string trigger, Snapshot snap)
     {
         string tag = "OTONOM" + (agenticAutonomy ? "-v3" : "") + "[" + trigger + "] ";
-        DecisionRecord d = NewRecord("tick", trigger, "", r);
+        DecisionRecord d = NewRecord("tick", trigger, "", r, snap);
 
         if (r == null || !r.Ok)
         {
@@ -402,18 +477,39 @@ public class AgentBrain : MonoBehaviour
     // ---------------------------------------------------------------
     // Karar kaydý ve kýsa hafýza
     // ---------------------------------------------------------------
-    private DecisionRecord NewRecord(string source, string trigger, string input, ChatResult r)
+    private Snapshot TakeSnapshot()
+    {
+        Unit p = Unit.FindNearest(transform.position, FactionType.Player, 9999f);
+
+        Snapshot s = new Snapshot();
+        s.At = Time.time;
+        s.PlayerHp = p != null ? p.Health.Current : -1f;
+        s.EnemiesTargeting = CountEnemiesTargeting(p);
+        s.NpcAction = npc.Current.ToString();
+        return s;
+    }
+
+    private DecisionRecord NewRecord(string source, string trigger, string input, ChatResult r, Snapshot snap)
     {
         Unit p = Unit.FindNearest(transform.position, FactionType.Player, 9999f);
 
         DecisionRecord d = new DecisionRecord();
         d.GameTime = Time.time;
+        d.RequestTime = snap.At;
         d.Source = source;
         d.Trigger = trigger ?? "";
         d.Input = input ?? "";
-        d.PlayerHp = p != null ? p.Health.Current : -1f;
-        d.EnemiesTargeting = CountEnemiesTargeting(p);
-        d.NpcActionBefore = npc.Current.ToString();
+
+        // istek anýndaki durum (ajanýn gördüðü)
+        d.PlayerHp = snap.PlayerHp;
+        d.EnemiesTargeting = snap.EnemiesTargeting;
+        d.NpcActionBefore = snap.NpcAction ?? "";
+
+        // karar uygulandýðý andaki durum
+        d.PlayerHpAtApply = p != null ? p.Health.Current : -1f;
+        d.EnemiesTargetingAtApply = CountEnemiesTargeting(p);
+        d.HpDrift = (d.PlayerHpAtApply >= 0f && d.PlayerHp >= 0f) ? d.PlayerHpAtApply - d.PlayerHp : 0f;
+
         d.PromptMode = (source == "tick" && agenticAutonomy) ? "v3_goal" : "v2_rules";
 
         if (r != null)
@@ -438,7 +534,8 @@ public class AgentBrain : MonoBehaviour
 
     private void RememberDecision(DecisionRecord d)
     {
-        if (d.Outcome == "error" || d.Outcome == "timeout" || d.Outcome == "truncated" || d.Outcome == "npc_dead") return;
+        if (d.Outcome == "error" || d.Outcome == "timeout" || d.Outcome == "truncated"
+            || d.Outcome == "npc_dead" || d.Outcome == "skipped_stale") return;
 
         string who = d.Source == "command"
             ? "player order \"" + Shorten(d.Input, 40) + "\""
