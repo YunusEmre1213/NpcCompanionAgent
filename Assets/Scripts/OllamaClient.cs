@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 using UnityEngine;
 using UnityEngine.Networking;
 
-[Serializable] public class OllamaToolArgs { public string room; public string reason; }
+[Serializable] public class OllamaToolArgs { public string room; public string reason; public string message; }
 [Serializable] public class OllamaToolFunction { public string name; public OllamaToolArgs arguments; }
 [Serializable] public class OllamaToolCall { public OllamaToolFunction function; }
 [Serializable]
@@ -35,6 +35,7 @@ public class ChatResult
     public string ToolName = "";
     public string Room = "";
     public string Reason = "";
+    public string Message = "";   // ajanýn oyuncuya söylemek istediði kýsa mesaj (isteðe baðlý)
     public string Content = "";
     public string Thinking = "";
     public bool FromText;
@@ -182,6 +183,7 @@ public class OllamaClient : MonoBehaviour
                 {
                     result.Room = last.function.arguments.room ?? "";
                     result.Reason = last.function.arguments.reason ?? "";
+                    result.Message = last.function.arguments.message ?? "";
                 }
                 return;
             }
@@ -199,6 +201,9 @@ public class OllamaClient : MonoBehaviour
 
             Match reason = Regex.Match(result.Content, @"<parameter=reason>\s*(.*?)\s*</parameter>", RegexOptions.Singleline);
             if (reason.Success) result.Reason = reason.Groups[1].Value;
+
+            Match say = Regex.Match(result.Content, @"<parameter=message>\s*(.*?)\s*</parameter>", RegexOptions.Singleline);
+            if (say.Success) result.Message = say.Groups[1].Value;
         }
 
         // Model token sýnýrýna çarptý ve araç seçemeden kesildi (uzun düþünme)

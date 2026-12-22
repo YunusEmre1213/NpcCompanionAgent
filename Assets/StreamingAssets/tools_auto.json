@@ -1,6 +1,102 @@
 [
-  {"type":"function","function":{"name":"heal_player","description":"Go to the player and restore some of the player's health. It has a cooldown and does nothing when the player is at full health.","parameters":{"type":"object","properties":{"reason":{"type":"string","description":"One short sentence explaining why."},"next_check_seconds":{"type":"string","enum":["5","10","20","40","60"],"description":"Seconds until you wake up on your own again. 5 = danger, 10 or 20 = under control, 40 or 60 = calm. Urgent events wake you earlier anyway."}},"required":["reason","next_check_seconds"]}}},
-  {"type":"function","function":{"name":"assist_player","description":"Go to the player and fight the enemies that are near the player.","parameters":{"type":"object","properties":{"reason":{"type":"string","description":"One short sentence explaining why."},"next_check_seconds":{"type":"string","enum":["5","10","20","40","60"],"description":"Seconds until you wake up on your own again. 5 = danger, 10 or 20 = under control, 40 or 60 = calm. Urgent events wake you earlier anyway."}},"required":["reason","next_check_seconds"]}}},
-  {"type":"function","function":{"name":"follow_player","description":"Stay close to the player without fighting.","parameters":{"type":"object","properties":{"reason":{"type":"string","description":"One short sentence explaining why."},"next_check_seconds":{"type":"string","enum":["5","10","20","40","60"],"description":"Seconds until you wake up on your own again. 5 = danger, 10 or 20 = under control, 40 or 60 = calm. Urgent events wake you earlier anyway."}},"required":["reason","next_check_seconds"]}}},
-  {"type":"function","function":{"name":"no_action","description":"Nothing needs to be done right now.","parameters":{"type":"object","properties":{"reason":{"type":"string","description":"One short sentence explaining why."},"next_check_seconds":{"type":"string","enum":["5","10","20","40","60"],"description":"Seconds until you wake up on your own again. 5 = danger, 10 or 20 = under control, 40 or 60 = calm. Urgent events wake you earlier anyway."}},"required":["reason","next_check_seconds"]}}}
+  {
+    "type": "function",
+    "function": {
+      "name": "heal_player",
+      "description": "Go to the player and restore some of the player's health. It has a cooldown and does nothing when the player is at full health.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "next_check_seconds": {
+            "type": "string",
+            "enum": [ "5", "10", "20", "40", "60" ],
+            "description": "Seconds until you wake up on your own again. 5 = danger, 10 or 20 = under control, 40 or 60 = calm. Urgent events wake you earlier anyway."
+          },
+          "message": {
+            "type": "string",
+            "description": "Optional. At most 8 words said to the player, in English, for example: Healing you now. Leave empty if there is nothing worth saying."
+          }
+        },
+        "required": [ "reason", "next_check_seconds" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "assist_player",
+      "description": "Go to the player and fight the enemies that are near the player.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "next_check_seconds": {
+            "type": "string",
+            "enum": [ "5", "10", "20", "40", "60" ],
+            "description": "Seconds until you wake up on your own again. 5 = danger, 10 or 20 = under control, 40 or 60 = calm. Urgent events wake you earlier anyway."
+          },
+          "message": {
+            "type": "string",
+            "description": "Optional. At most 8 words said to the player, in English, for example: Joining the fight. Leave empty if there is nothing worth saying."
+          }
+        },
+        "required": [ "reason", "next_check_seconds" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "follow_player",
+      "description": "Stay close to the player without fighting.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "next_check_seconds": {
+            "type": "string",
+            "enum": [ "5", "10", "20", "40", "60" ],
+            "description": "Seconds until you wake up on your own again. 5 = danger, 10 or 20 = under control, 40 or 60 = calm. Urgent events wake you earlier anyway."
+          },
+          "message": {
+            "type": "string",
+            "description": "Optional. At most 8 words said to the player, in English, for example: Staying close. Leave empty if there is nothing worth saying."
+          }
+        },
+        "required": [ "reason", "next_check_seconds" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "no_action",
+      "description": "Nothing needs to be done right now.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "next_check_seconds": {
+            "type": "string",
+            "enum": [ "5", "10", "20", "40", "60" ],
+            "description": "Seconds until you wake up on your own again. 5 = danger, 10 or 20 = under control, 40 or 60 = calm. Urgent events wake you earlier anyway."
+          }
+        },
+        "required": [ "reason", "next_check_seconds" ]
+      }
+    }
+  }
 ]

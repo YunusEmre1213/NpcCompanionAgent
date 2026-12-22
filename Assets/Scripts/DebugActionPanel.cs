@@ -4,7 +4,7 @@ using UnityEngine;
 [RequireComponent(typeof(NpcActionExecutor))]
 public class DebugActionPanel : MonoBehaviour
 {
-    private const int MaxLines = 7;
+    private const int MaxLines = 40;
 
     [Header("Konum (GPU paneli sað üstte olduðu için aþaðýdan baþlar)")]
     [SerializeField] private float panelTop = 205f;
@@ -16,6 +16,8 @@ public class DebugActionPanel : MonoBehaviour
 
     private NpcActionExecutor npc;
     private readonly List<string> lines = new List<string>();
+    private Vector2 scroll;
+    private bool scrollToEnd;
 
     private void Awake()
     {
@@ -36,6 +38,7 @@ public class DebugActionPanel : MonoBehaviour
     {
         lines.Add(line);
         if (lines.Count > MaxLines) lines.RemoveAt(0);
+        scrollToEnd = true;
     }
 
     private void OnGUI()
@@ -50,7 +53,14 @@ public class DebugActionPanel : MonoBehaviour
 
         GUILayout.Space(4f);
         GUILayout.Label("Günlük:");
+
+        if (scrollToEnd) scroll.y = 100000f;
+        if (Event.current.type == EventType.Layout) scrollToEnd = false;
+
+        scroll = GUILayout.BeginScrollView(scroll, false, false,
+            GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.ExpandHeight(true));
         for (int i = 0; i < lines.Count; i++) GUILayout.Label(lines[i]);
+        GUILayout.EndScrollView();
 
         GUILayout.EndArea();
     }

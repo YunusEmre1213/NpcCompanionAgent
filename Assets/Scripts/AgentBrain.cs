@@ -21,12 +21,17 @@ public class AgentBrain : MonoBehaviour
     [Header("Hedef-temelli otonom mod (v3)")]
     [SerializeField] private bool agenticAutonomy = false;
     [SerializeField] private int memorySize = 4;
+    [Tooltip("Ayný mesaj bu süre içinde tekrar gösterilmez.")]
+    [SerializeField] private float sayRepeatSeconds = 15f;
 
     public event Action<string> Logged;
     public event Action<DecisionRecord> Decided;
 
     // v3: ajan bir sonraki kendi kontrol zamanýný seçince (saniye) tetiklenir
     public event Action<float> NextCheckChosen;
+
+    // v3: ajan oyuncuya kýsa bir mesaj söyleyince tetiklenir (konuþma balonu için)
+    public event Action<string> Said;
 
     public bool AutonomyEnabled
     {
@@ -61,6 +66,9 @@ public class AgentBrain : MonoBehaviour
     private string pendingTrigger;
     private float nextAllowedTickTime;
     private string currentSource = "none"; // none | player | autonomous
+
+    private string lastSaid = "";
+    private float lastSaidTime = -999f;
 
     private struct MemoryItem
     {
@@ -386,6 +394,9 @@ public class AgentBrain : MonoBehaviour
             NextCheckChosen?.Invoke(r.NextCheck);
         }
 
+        // v3: ajanýn oyuncuya söylemek istediði kýsa mesaj (yalnýzca eylem gerçekleþirse gösterilir)
+        string say = agenticAutonomy ? CleanSay(r.Message) : "";
+
         if (string.IsNullOrEmpty(r.ToolName))
         {
             Report(tag + "araç çaðýrmadý (" + time + "): " + Shorten(r.Content, 100));
@@ -431,6 +442,7 @@ public class AgentBrain : MonoBehaviour
         if (ar.Ok)
         {
             currentSource = "autonomous";
+            Say(say);
             Finish(d, "executed", ar.Message);
         }
         else
@@ -472,6 +484,30 @@ public class AgentBrain : MonoBehaviour
             case "follow_player": return NpcAction.FollowPlayer;
             default: return NpcAction.Idle;
         }
+    }
+
+    // ---------------------------------------------------------------
+    // Ajanýn konuþmasý
+    // ---------------------------------------------------------------
+    // Modelden gelen mesajý temizler: tek satýr, en çok 80 karakter, zengin metin etiketi yok
+    private static string CleanSay(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return "";
+        s = s.Replace("<", "").Replace(">", "").Trim();
+        return Shorten(s, 80);
+    }
+
+    private void Say(string message)
+    {
+        if (string.IsNullOrEmpty(message)) return;
+        if (message == lastSaid && Time.time - lastSaidTime < sayRepeatSeconds) return;
+
+        lastSaid = message;
+        lastSaidTime = Time.time;
+
+        Debug.Log("[NPC-SAY] " + message);
+        Logged?.Invoke("[" + Time.time.ToString("0.0") + "s] <color=#7CE0FF>NPC: " + message + "</color>");
+        Said?.Invoke(message);
     }
 
     // ---------------------------------------------------------------
@@ -517,6 +553,10 @@ public class AgentBrain : MonoBehaviour
             d.Tool = r.ToolName ?? "";
             d.Room = r.Room ?? "";
             d.Reason = (r.Reason ?? "") + (r.NextCheck > 0 ? " [next_check=" + r.NextCheck + "s]" : "");
+
+            string sayText = CleanSay(r.Message);
+            if (sayText.Length > 0) d.Reason += " [say=\"" + sayText + "\"]";
+
             d.Latency = r.Seconds;
             d.FromText = r.FromText;
         }

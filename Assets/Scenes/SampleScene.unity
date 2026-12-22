@@ -747,6 +747,7 @@ GameObject:
   - component: {fileID: 465660041}
   - component: {fileID: 465660043}
   - component: {fileID: 465660042}
+  - component: {fileID: 465660044}
   m_Layer: 0
   m_Name: NPC
   m_TagString: Untagged
@@ -1017,8 +1018,10 @@ MonoBehaviour:
   autonomyEnabled: 1
   minSecondsBetweenTicks: 4
   emergencyHpRatio: 0.35
+  staleHitSeconds: 10
   agenticAutonomy: 0
   memorySize: 4
+  sayRepeatSeconds: 15
 --- !u!114 &465660040
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1053,6 +1056,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AutonomousMonitor
   heartbeatSeconds: 30
+  agentCheckMin: 5
+  agentCheckMax: 60
   lowHpRatio: 0.35
   lowHpRepeatSeconds: 8
   multipleEnemiesCount: 2
@@ -1085,6 +1090,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 82a30da42c520ff4b957be5d88e8c5db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AgentLogger
+--- !u!114 &465660044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 465660024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 862ee5e9ca360c64c9ee5c6a3edf406d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NpcSpeechBubble
+  showSeconds: 4
+  heightOffset: 2.4
+  width: 220
+  height: 40
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0

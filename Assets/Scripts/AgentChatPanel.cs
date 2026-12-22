@@ -6,12 +6,17 @@ public class AgentChatPanel : MonoBehaviour
 {
     public static bool IsTyping { get; private set; }
 
-    private const int MaxLines = 10;
+    private const int MaxLines = 60;
 
     private AgentBrain brain;
     private AutonomousMonitor monitor;
     private string input = "";
     private readonly List<string> lines = new List<string>();
+    private GUIStyle richLabel;
+
+    private Vector2 scroll;
+    private bool autoScroll = true;
+    private bool scrollToEnd;
 
     private void Awake()
     {
@@ -34,6 +39,7 @@ public class AgentChatPanel : MonoBehaviour
     {
         lines.Add(line);
         if (lines.Count > MaxLines) lines.RemoveAt(0);
+        scrollToEnd = true;
     }
 
     private void Send()
@@ -44,6 +50,13 @@ public class AgentChatPanel : MonoBehaviour
 
     private void OnGUI()
     {
+        if (richLabel == null)
+        {
+            richLabel = new GUIStyle(GUI.skin.label);
+            richLabel.richText = true;
+            richLabel.wordWrap = true;
+        }
+
         const float w = 560f;
         const float h = 380f;
 
@@ -65,9 +78,19 @@ public class AgentChatPanel : MonoBehaviour
         brain.AgenticAutonomy = GUILayout.Toggle(brain.AgenticAutonomy,
              brain.AgenticAutonomy ? "Hedef-temelli otonom (v3): AÇIK" : "Hedef-temelli otonom (v3): kapalý (kural tabanlý istem)");
 
-        for (int i = 0; i < lines.Count; i++) GUILayout.Label(lines[i]);
+        GUILayout.BeginHorizontal();
+        autoScroll = GUILayout.Toggle(autoScroll, "Otomatik kaydýr", GUILayout.Width(130f));
+        if (GUILayout.Button("Temizle", GUILayout.Width(80f))) lines.Clear();
+        GUILayout.EndHorizontal();
 
-        GUILayout.FlexibleSpace();
+        // Günlük: kaydýrýlabilir alan (kalan boþluðu doldurur, komut kutusu altta sabit kalýr)
+        if (autoScroll && scrollToEnd) scroll.y = 100000f;
+        if (Event.current.type == EventType.Layout) scrollToEnd = false;
+
+        scroll = GUILayout.BeginScrollView(scroll, false, false,
+            GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.ExpandHeight(true));
+        for (int i = 0; i < lines.Count; i++) GUILayout.Label(lines[i], richLabel);
+        GUILayout.EndScrollView();
 
         Event e = Event.current;
         bool focused = GUI.GetNameOfFocusedControl() == "cmd";
