@@ -591,8 +591,9 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GpuMonitorPanel
   visible: 1
-  margin: {x: 10, y: 10}
-  width: 310
+  panelWidth: 330
+  panelTop: 10
+  smoothingSamples: 3
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -1022,6 +1023,9 @@ MonoBehaviour:
   agenticAutonomy: 0
   memorySize: 4
   sayRepeatSeconds: 15
+  multiStepGoals: 0
+  maxGoalSteps: 4
+  goalTimeoutSeconds: 90
 --- !u!114 &465660040
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2183,6 +2187,7 @@ GameObject:
   - component: {fileID: 1877123368}
   - component: {fileID: 1877123367}
   - component: {fileID: 1877123366}
+  - component: {fileID: 1877123370}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -2382,6 +2387,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Unit
   faction: 0
+--- !u!114 &1877123370
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1877123358}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a6cac38e1ac022448a20c41744966763, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerBot
+  startActive: 0
+  allowHotkey: 1
+  moveSpeed: 6
+  engageRange: 9
+  arriveDistance: 1.5
+  dwellSeconds: 3
+  repathInterval: 0.5
+  testRoute:
+  - left_room
+  - center_room
+  - right_room
+  loopRoute: 1
 --- !u!1 &2046455942
 GameObject:
   m_ObjectHideFlags: 0
