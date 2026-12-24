@@ -546,6 +546,54 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 0
   m_Version: 2
+--- !u!1 &395447432
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 395447434}
+  - component: {fileID: 395447435}
+  m_Layer: 0
+  m_Name: GpuMonitor
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &395447434
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 395447432}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 1.06543, y: 0, z: -2.9993}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &395447435
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 395447432}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a89195b07fcf9dd46acc1d57f37fe8d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::GpuMonitorPanel
+  visible: 1
+  panelWidth: 330
+  panelTop: 10
+  smoothingSamples: 3
 --- !u!1 &410087039
 GameObject:
   m_ObjectHideFlags: 0
@@ -700,6 +748,7 @@ GameObject:
   - component: {fileID: 465660041}
   - component: {fileID: 465660043}
   - component: {fileID: 465660042}
+  - component: {fileID: 465660044}
   m_Layer: 0
   m_Name: NPC
   m_TagString: Untagged
@@ -918,6 +967,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fff140d96e8bea347844ad19e500c30b, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::DebugActionPanel
+  panelTop: 205
+  panelWidth: 320
+  logPanelHeight: 220
+  showManualTestButtons: 0
 --- !u!114 &465660037
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -966,6 +1019,13 @@ MonoBehaviour:
   autonomyEnabled: 1
   minSecondsBetweenTicks: 4
   emergencyHpRatio: 0.35
+  staleHitSeconds: 10
+  agenticAutonomy: 0
+  memorySize: 4
+  sayRepeatSeconds: 15
+  multiStepGoals: 0
+  maxGoalSteps: 4
+  goalTimeoutSeconds: 90
 --- !u!114 &465660040
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1000,6 +1060,8 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AutonomousMonitor
   heartbeatSeconds: 30
+  agentCheckMin: 5
+  agentCheckMax: 60
   lowHpRatio: 0.35
   lowHpRepeatSeconds: 8
   multipleEnemiesCount: 2
@@ -1032,6 +1094,22 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 82a30da42c520ff4b957be5d88e8c5db, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AgentLogger
+--- !u!114 &465660044
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 465660024}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 862ee5e9ca360c64c9ee5c6a3edf406d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NpcSpeechBubble
+  showSeconds: 4
+  heightOffset: 2.4
+  width: 220
+  height: 40
 --- !u!1 &832575517
 GameObject:
   m_ObjectHideFlags: 0
@@ -2090,6 +2168,91 @@ PrefabInstance:
     m_AddedGameObjects: []
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: 79d87f58f064fbb4a8516eb52d744330, type: 3}
+--- !u!1 &1863026868
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1863026870}
+  - component: {fileID: 1863026869}
+  - component: {fileID: 1863026871}
+  m_Layer: 0
+  m_Name: EpisodeManager
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1863026869
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1863026868}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a4071fb84f06061449a5c283004ae952, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EpisodeManager
+  enemyPrefab: {fileID: 7149449544666525180, guid: 79d87f58f064fbb4a8516eb52d744330, type: 3}
+  condition: 1
+  episodes: 3
+  baseSeed: 1000
+  autoStart: 0
+  episodeSeconds: 60
+  waveTimes:
+  - 5
+  - 20
+  - 35
+  - 50
+  waveSizeMin: 2
+  waveSizeMax: 3
+  minSpawnDistanceFromPlayer: 4
+  spawnMargin: 1.5
+  pauseBetweenEpisodes: 3
+  idleWaitTimeout: 40
+  modelWaitTimeout: 180
+  botRoute:
+  - left_room
+  - center_room
+  - right_room
+  - center_room
+--- !u!4 &1863026870
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1863026868}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1863026871
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1863026868}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2835d8a6daf76bd4582bd01bc36c14a5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::AutoTestRunner
+  calibrationEpisodesPerLevel: 2
+  calibrationEpisodeSeconds: 90
+  calibrationBaseSeed: 2000
+  includeCompanionPilot: 1
+  autoStart: 0
 --- !u!1 &1877123358
 GameObject:
   m_ObjectHideFlags: 0
@@ -2109,6 +2272,7 @@ GameObject:
   - component: {fileID: 1877123368}
   - component: {fileID: 1877123367}
   - component: {fileID: 1877123366}
+  - component: {fileID: 1877123370}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -2308,6 +2472,30 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Unit
   faction: 0
+--- !u!114 &1877123370
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1877123358}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a6cac38e1ac022448a20c41744966763, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PlayerBot
+  startActive: 0
+  allowHotkey: 1
+  moveSpeed: 6
+  engageRange: 9
+  arriveDistance: 1.5
+  dwellSeconds: 3
+  repathInterval: 0.5
+  testRoute:
+  - left_room
+  - center_room
+  - right_room
+  loopRoute: 1
 --- !u!1 &2046455942
 GameObject:
   m_ObjectHideFlags: 0
@@ -2733,3 +2921,5 @@ SceneRoots:
   - {fileID: 6040013482236447541}
   - {fileID: 1524496626}
   - {fileID: 1767704227}
+  - {fileID: 395447434}
+  - {fileID: 1863026870}

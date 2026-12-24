@@ -1,0 +1,5 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode
+19.68,tick,player_hit,,no_action,,"No immediate threat to player, healing not needed.",no_action,,2.646,false,30,0,Idle,v3_goal
+27.75,tick,player_low_hp,,heal_ready,,"player low health, heal ready",rejected_autonomy,otonom modda izinli değil,4.068,false,30,0,Idle,v3_goal
+35.48,tick,player_low_hp,,heal_player,,"player low health, heal ready",executed,going to heal player,3.729,false,30,0,Idle,v3_goal
+43.092,tick,player_low_hp,,assist_player,,Protect player from nearby enemies,executed,assisting player in combat,3.603,false,55,0,Idle,v3_goal

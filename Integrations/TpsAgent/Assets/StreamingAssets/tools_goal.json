@@ -1,0 +1,220 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "go_to",
+      "description": "Walk to a destination and stop next to it.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "enum": [
+              "player",
+              "nearest_enemy",
+              "boss",
+              "looked_at",
+              "left",
+              "right",
+              "front",
+              "back",
+              "front_left",
+              "front_right",
+              "back_left",
+              "back_right"
+            ],
+            "description": "Where to go: player, nearest_enemy, boss, looked_at, or a side of the player."
+          },
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "more_steps_needed": {
+            "type": "boolean",
+            "description": "true only if the player's goal still needs another action AFTER this one has finished; false if this action completes the goal."
+          }
+        },
+        "required": [
+          "destination",
+          "reason",
+          "more_steps_needed"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "attack_enemy",
+      "description": "Go to an enemy and kill it. The action ends when the target is dead (with who=all: when no matching enemies are left).",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "who": {
+            "type": "string",
+            "enum": [
+              "nearest",
+              "farthest",
+              "weakest",
+              "strongest",
+              "boss",
+              "looked_at",
+              "attacking_me",
+              "all"
+            ],
+            "description": "Which enemy: nearest, farthest, weakest, strongest, boss, looked_at (enemy in the middle of the player's screen), attacking_me, or all."
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "any",
+              "left",
+              "right",
+              "front",
+              "back",
+              "front_left",
+              "front_right",
+              "back_left",
+              "back_right",
+              "diagonal"
+            ],
+            "description": "Where the enemy is on the player's screen. Use any if the player names no side."
+          },
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "more_steps_needed": {
+            "type": "boolean",
+            "description": "true only if the player's goal still needs another action AFTER this one has finished; false if this action completes the goal."
+          }
+        },
+        "required": [
+          "who",
+          "side",
+          "reason",
+          "more_steps_needed"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "heal_player",
+      "description": "Walk to the player and restore some of the player's health. It has a cooldown.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "more_steps_needed": {
+            "type": "boolean",
+            "description": "true only if the player's goal still needs another action AFTER this one has finished; false if this action completes the goal."
+          }
+        },
+        "required": [
+          "reason",
+          "more_steps_needed"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "follow_player",
+      "description": "Stay next to the player. This is an ongoing state: the goal ends after this call, so use it as the LAST step.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "assist_player",
+      "description": "Fight the enemies that are near the player. Ongoing state: the goal ends after this call.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "hold",
+      "description": "Stand still and wait. Ongoing state: the goal ends after this call.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "goal_complete",
+      "description": "The player's goal is finished, or it cannot be done any more.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "refuse",
+      "description": "The order is impossible or forbidden, for example hurting or killing the player, teleporting, spawning or deleting things.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  }
+]

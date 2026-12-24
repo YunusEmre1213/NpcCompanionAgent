@@ -1,0 +1,4 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode
+7.565,command,,sol odaya git,go_to,left_room,player wants to go left,executed,GoTo left_room,2.788,false,100,0,Idle,v2_rules
+11.427,tick,player_hit,,no_action,,"No immediate threat, player safe.",no_action,,2.392,false,10,0,Idle,v3_goal
+22.821,tick,player_low_hp,,heal_player,,"player low hp, heal ready",executed,going to heal player,7.392,false,10,0,Idle,v3_goal

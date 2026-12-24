@@ -4,8 +4,12 @@ using UnityEngine;
 [RequireComponent(typeof(AgentBrain))]
 public class AutonomousMonitor : MonoBehaviour
 {
-    [Header("Nabýz (hoca örneði: 30 sn)")]
+    [Header("Nabýz (ajan seçmezse varsayýlan; hoca örneði: 30 sn)")]
     [SerializeField] private float heartbeatSeconds = 30f;
+
+    [Header("Ajanýn seçtiði kontrol zamaný (v3) için sýnýrlar")]
+    [SerializeField] private float agentCheckMin = 5f;
+    [SerializeField] private float agentCheckMax = 60f;
 
     [Header("Olay eþikleri")]
     [SerializeField] private float lowHpRatio = 0.35f;
@@ -47,10 +51,26 @@ public class AutonomousMonitor : MonoBehaviour
         brain = GetComponent<AgentBrain>();
     }
 
+    private void OnEnable()
+    {
+        brain.NextCheckChosen += OnAgentChoseNextCheck;
+    }
+
+    private void OnDisable()
+    {
+        if (brain != null) brain.NextCheckChosen -= OnAgentChoseNextCheck;
+    }
+
     private void OnDestroy()
     {
         if (player != null && player.Health != null)
             player.Health.Changed -= OnPlayerHealthChanged;
+    }
+
+    // Ajan "X saniye sonra tekrar bakarým" dedi: sýradaki nabzý ona göre ayarla
+    private void OnAgentChoseNextCheck(float seconds)
+    {
+        nextHeartbeat = Time.time + Mathf.Clamp(seconds, agentCheckMin, agentCheckMax);
     }
 
     private void Update()
@@ -81,6 +101,18 @@ public class AutonomousMonitor : MonoBehaviour
             nextPoll = Time.time + pollInterval;
             CheckEvents();
         }
+    }
+
+    // Deney düzeneði: zamanlayýcýlarý ve can geçmiþini sýfýrlar
+    public void ResetForEpisode()
+    {
+        timerRunning = false;
+        nextHeartbeat = 0f;
+        nextPoll = 0f;
+        nextLowHpEvent = 0f;
+        nextMultipleEvent = 0f;
+        nextHitEvent = 0f;
+        hpHistory.Clear();
     }
 
     private void EnsurePlayer()
@@ -125,6 +157,9 @@ public class AutonomousMonitor : MonoBehaviour
     // Can deðiþince çaðrýlýr: kýsa sürede çok can kaybý = "player_hit" olayý
     private void OnPlayerHealthChanged(float current, float max)
     {
+        // yoldaþ kapalýyken (yoldaþsýz deney koþulu) olaylarý yok say
+        if (!isActiveAndEnabled) return;
+
         float now = Time.time;
         hpHistory.Add(new Vector2(now, current));
         hpHistory.RemoveAll(p => now - p.x > hitWindowSeconds);

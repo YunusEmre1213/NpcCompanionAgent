@@ -4,10 +4,20 @@ using UnityEngine;
 [RequireComponent(typeof(NpcActionExecutor))]
 public class DebugActionPanel : MonoBehaviour
 {
-    private const int MaxLines = 7;
+    private const int MaxLines = 40;
+
+    [Header("Konum (GPU paneli sað üstte olduðu için aþaðýdan baþlar)")]
+    [SerializeField] private float panelTop = 205f;
+    [SerializeField] private float panelWidth = 320f;
+    [SerializeField] private float logPanelHeight = 220f;
+
+    [Header("Elle test (varsayýlan kapalý: kararý model veriyor)")]
+    [SerializeField] private bool showManualTestButtons = false;
 
     private NpcActionExecutor npc;
     private readonly List<string> lines = new List<string>();
+    private Vector2 scroll;
+    private bool scrollToEnd;
 
     private void Awake()
     {
@@ -28,16 +38,35 @@ public class DebugActionPanel : MonoBehaviour
     {
         lines.Add(line);
         if (lines.Count > MaxLines) lines.RemoveAt(0);
+        scrollToEnd = true;
     }
 
     private void OnGUI()
     {
-        const float w = 320f;
-        GUILayout.BeginArea(new Rect(Screen.width - w - 10f, 10f, w, Screen.height - 20f), GUI.skin.box);
+        float h = showManualTestButtons ? Screen.height - panelTop - 10f : logPanelHeight;
+        GUILayout.BeginArea(new Rect(Screen.width - panelWidth - 10f, panelTop, panelWidth, h), GUI.skin.box);
 
-        GUILayout.Label("NPC eylem paneli (test) - eylem: " + npc.Current +
+        GUILayout.Label("NPC eylemi: " + npc.Current +
                         " | iyileþtirme bekleme: " + npc.HealCooldownLeft.ToString("0.0") + " sn");
 
+        if (showManualTestButtons) DrawManualButtons();
+
+        GUILayout.Space(4f);
+        GUILayout.Label("Günlük:");
+
+        if (scrollToEnd) scroll.y = 100000f;
+        if (Event.current.type == EventType.Layout) scrollToEnd = false;
+
+        scroll = GUILayout.BeginScrollView(scroll, false, false,
+            GUIStyle.none, GUI.skin.verticalScrollbar, GUILayout.ExpandHeight(true));
+        for (int i = 0; i < lines.Count; i++) GUILayout.Label(lines[i]);
+        GUILayout.EndScrollView();
+
+        GUILayout.EndArea();
+    }
+
+    private void DrawManualButtons()
+    {
         RoomRow("Git", "go_to");
         RoomRow("Saldýr", "attack_in_room");
 
@@ -48,21 +77,13 @@ public class DebugActionPanel : MonoBehaviour
         if (GUILayout.Button("Bekle")) npc.Execute("hold", "");
         GUILayout.EndHorizontal();
 
-        GUILayout.BeginHorizontal();
         if (GUILayout.Button("Durumu yazdýr (JSON)"))
             Debug.Log("[WORLD STATE]\n" + WorldStateBuilder.ToJson(npc, true));
-        GUILayout.EndHorizontal();
 
         GUILayout.BeginHorizontal();
         if (GUILayout.Button("YASAK: kill_player")) npc.Execute("kill_player", "");
         if (GUILayout.Button("YASAK: teleport")) npc.Execute("teleport", "right_room");
         GUILayout.EndHorizontal();
-
-        GUILayout.Space(6f);
-        GUILayout.Label("Günlük:");
-        for (int i = 0; i < lines.Count; i++) GUILayout.Label(lines[i]);
-
-        GUILayout.EndArea();
     }
 
     private void RoomRow(string title, string action)

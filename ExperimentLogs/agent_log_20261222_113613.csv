@@ -1,0 +1,8 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode,request_time_s,player_hp_at_apply,enemies_targeting_at_apply,hp_drift,schema
+9.536,tick,player_hit,,no_action,,No immediate threat. [next_check=40s],no_action,,2.903,false,70,0,Idle,v3_goal,6.627,30,0,-40,v2
+18.066,tick,player_low_hp,,heal_player,,"Player low health, healing now. [next_check=10s] [say=""Healing you now.""]",executed,going to heal player,4.525,false,30,0,Idle,v3_goal,13.54,30,0,0,v2
+22.07,tick,player_low_hp,,,,,skipped_stale,oyuncu canı eşiğin üstünde (%55),0,false,55,0,Idle,v3_goal,22.07,55,0,0,v2
+30.702,tick,multiple_enemies,,assist_player,,"Fighting enemies near player. [next_check=5s] [say=""Joining the fight.""]",executed,assisting player in combat,3.332,false,47,2,Idle,v3_goal,27.369,39,2,-8,v2
+39.277,tick,heartbeat,,assist_player,,"Fighting nearby grunt [next_check=5s] [say=""Joining the fight.""]",executed,assisting player in combat,7.46,false,39,0,FollowPlayer,v3_goal,34.702,31,0,-8,v2
+47.969,tick,player_low_hp,,heal_player,,"Restoring low health. [next_check=10s] [say=""Healing you now.""]",executed,going to heal player,4.689,false,31,0,FollowPlayer,v3_goal,43.28,31,0,0,v2
+51.97,tick,player_low_hp,,,,,skipped_stale,oyuncu canı eşiğin üstünde (%56),0,false,56,0,Idle,v3_goal,51.97,56,0,0,v2

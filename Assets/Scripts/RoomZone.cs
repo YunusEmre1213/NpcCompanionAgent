@@ -10,6 +10,8 @@ public class RoomZone : MonoBehaviour
 
     public string RoomId { get; private set; }
 
+    public Bounds WorldBounds => box.bounds;
+
     public Vector3 FlatCenter
     {
         get

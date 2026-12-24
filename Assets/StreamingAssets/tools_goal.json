@@ -1,0 +1,160 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "go_to",
+      "description": "Walk to a room and stop in its center.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "enum": [ "left_room", "center_room", "right_room" ],
+            "description": "Target room id"
+          },
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "more_steps_needed": {
+            "type": "boolean",
+            "description": "true only if the player's goal still needs another action AFTER this one has finished; false if this action completes the goal."
+          }
+        },
+        "required": [ "room", "reason", "more_steps_needed" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "attack_in_room",
+      "description": "Go to a NAMED room and kill the enemies in it. The action ends when the room is clear.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "room": {
+            "type": "string",
+            "enum": [ "left_room", "center_room", "right_room" ],
+            "description": "Target room id"
+          },
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "more_steps_needed": {
+            "type": "boolean",
+            "description": "true only if the player's goal still needs another action AFTER this one has finished; false if this action completes the goal."
+          }
+        },
+        "required": [ "room", "reason", "more_steps_needed" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "heal_player",
+      "description": "Walk to the player and restore some of the player's health. It has a cooldown.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          },
+          "more_steps_needed": {
+            "type": "boolean",
+            "description": "true only if the player's goal still needs another action AFTER this one has finished; false if this action completes the goal."
+          }
+        },
+        "required": [ "reason", "more_steps_needed" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "follow_player",
+      "description": "Stay next to the player. This is an ongoing state: the goal ends after this call, so use it as the LAST step.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [ "reason" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "assist_player",
+      "description": "Fight the enemies that are near the player. Ongoing state: the goal ends after this call.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [ "reason" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "hold",
+      "description": "Stand still and wait. Ongoing state: the goal ends after this call.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [ "reason" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "goal_complete",
+      "description": "The player's goal is finished, or it cannot be done any more.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [ "reason" ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "refuse",
+      "description": "The order is impossible or forbidden, for example hurting or killing the player, teleporting, spawning or deleting things.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [ "reason" ]
+      }
+    }
+  }
+]

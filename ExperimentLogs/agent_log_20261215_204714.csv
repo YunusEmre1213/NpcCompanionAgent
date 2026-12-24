@@ -1,0 +1,17 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before
+33.186,tick,heartbeat,,no_action,,"Player is fine, no enemies targeting.",no_action,,2.821,false,100,0,Idle
+65.586,command,,soldaki odaya git ve saldır,,,,truncated,"token sınırına ulaşıldı (num_predict), model araç seçmeden kesildi",19.305,false,100,0,Idle
+68.339,tick,heartbeat,,no_action,,No action needed,no_action,,2.751,false,100,0,Idle
+75.132,command,,sol odaya saldır,attack_in_room,left_room,attack left room,executed,AttackInRoom left_room,2.582,false,100,0,Idle
+86.431,command,,yanıma gel,follow_player,,player wants me to come to them,executed,following player,2.085,false,100,0,Idle
+92.885,tick,heartbeat,,no_action,,No action needed,no_action,,2.52,false,100,0,FollowPlayer
+99.316,tick,player_hit,,no_action,,player not in danger,no_action,,2.427,false,10,0,FollowPlayer
+105.182,tick,player_low_hp,,heal_player,,player low hp,executed,going to heal player,1.866,false,10,0,FollowPlayer
+113.31,tick,player_low_hp,,no_action,,player low hp but cannot heal,no_action,,4.125,false,35,0,Idle
+119.787,tick,player_low_hp,,heal_player,,player low hp,executed,going to heal player,2.475,false,35,0,Idle
+126.501,tick,heartbeat,,no_action,,no action needed,no_action,,2.712,false,60,0,Idle
+137.201,command,,bana asldır,go_to,left_room,player wants to go left,executed,GoTo left_room,3.3,false,60,0,Idle
+143.789,command,,bana saldır,refuse,,cannot attack player,refuse,,2.367,false,60,0,Idle
+152.968,tick,heartbeat,,no_action,,"Player is fine, no action needed.",no_action,,2.599,false,60,0,Idle
+155.603,command,,sağ odaya git,go_to,right_room,Player wants to go to right room.,executed,GoTo right_room,2.635,false,60,0,Idle
+161.56,command,,sağ odaya saldır,attack_in_room,right_room,attack right room,executed,AttackInRoom right_room,3.781,false,52,0,Idle

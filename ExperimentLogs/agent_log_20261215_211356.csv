@@ -1,0 +1,9 @@
+﻿game_time_s,source,trigger,input,tool,room,reason,outcome,detail,latency_s,from_text,player_hp,enemies_targeting_player,npc_action_before,prompt_mode
+35.727,tick,heartbeat,,no_action,,no action needed,no_action,,4.21,false,100,0,Idle,v3_goal
+63.903,tick,heartbeat,,no_action,,no immediate threat,no_action,,2.386,false,100,0,Idle,v3_goal
+89.522,tick,player_hit,,no_action,,No immediate threat to player.,no_action,,2.192,false,20,0,Idle,v3_goal
+96.618,tick,player_low_hp,,heal_player,,Player is low on health and needs healing.,executed,going to heal player,3.093,false,20,0,Idle,v3_goal
+103.726,tick,player_low_hp,,no_action,,player low hp but heal on cooldown and no immediate enemy threat,no_action,,3.604,false,45,0,Idle,v3_goal
+112.125,tick,multiple_enemies,,assist_player,,protect player from nearby enemies,executed,assisting player in combat,4.396,false,21,1,Idle,v3_goal
+120.895,tick,player_low_hp,,heal_player,,player is low on health and needs healing,executed,going to heal player,4.767,false,21,0,FollowPlayer,v3_goal
+126.741,tick,player_low_hp,,no_action,,player low hp but healing on cooldown and no enemies near,no_action,,2.537,false,38,0,Idle,v3_goal
