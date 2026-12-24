@@ -129,17 +129,6 @@ Ajan şu durumlarda kendiliğinden uyanır:
 
 > **Güvenlik notu:** Ollama'yı `OLLAMA_HOST=0.0.0.0` ile ağa açma. Proje yalnızca `localhost` ile çalışır.
 
-## TPS-AI-Project entegrasyonu
-
-Ajanın, kendi yazmadığımız bir oyunda da çalıştığını göstermek için başka bir öğrenci ekibinin açık kaynak oyunu **TPS-AI-Project** içine entegre edildi.
-
-- **Oyun:** TPS-AI-Project, Group 37 (Hamza Al Halabi, Emad Alabdulrahman, Turan Asgarli), <https://github.com/Emad-itbme/TPS-AI-Project>
-- **Oyunun kodu ve asset'leri bu depoda yoktur.** Oyunun kod lisansı belirtilmediği için dağıtılmamıştır. Oyunu kendi adresinden indirin. Oyunun ses ve parçacık efekti paketleri de üçüncü taraf içeriktir (Pixabay ses efektleri, Cartoon FX Remaster Free).
-- **Bu depodaki katkı:** `Integrations/TpsAgent/Assets/` altında ajan çekirdeği (`NpcAgentCore`), oyuna bağlantı katmanı (`NpcAgentTpsBridge`) ve odasız prompt/araç dosyaları (`StreamingAssets`).
-- **Kurulum özeti:** Orijinal oyunu klonla, Unity 6000.3.22f1 ile aç, üç klasörü oyunun `Assets/` klasörüne kopyala, sahnede Companion nesnesini kur. Ayrıntı: [`Integrations/TpsAgent/README.md`](Integrations/TpsAgent/README.md)
-
-Entegrasyonda eklenenler: oyuncu ve NPC için kafa üstü can çubuğu, oyunun zafer animasyonunun bastırılması (ajan testlerinin kesilmemesi için), düşman ve boss kimlikleri, kameraya göre yön hesabı.
-
 ## Kullanım (orijinal demo)
 
 | Tuş / alan | İşlev |
@@ -194,15 +183,6 @@ Integrations/
       StreamingAssets/       Odasız prompt ve araç dosyaları
 ExperimentLogs/              CSV çıktıları (çalışma sırasında oluşur)
 ```
-
-`Integrations/` klasörü `Assets/` dışında olduğu için ana Unity projesi tarafından derlenmez. İçindeki dosyalar, hedef oyunun `Assets/` klasörüne kopyalanmak üzere tutulur.
-
-## Durum ve sınırlar
-
-- Orijinal demoda komut, otonom iyileştirme ve güvenlik testleri çalışıyor.
-- TPS entegrasyonunda takip, iyileştirme ve yön/seçici tabanlı saldırı komutları çalışıyor. 4B bir model her komutu doğru seçmeyebilir, bu yüzden hedef seçimini model değil kod doğrular.
-- Kenar durum ve güvenlik testlerinin sayısal sonuçları ile hız (kuantizasyon) deneyi henüz bu dosyaya eklenmedi.
-
 ## Yazar
 
 Yunus Emre Söyler, Bingöl Üniversitesi Bilgisayar Mühendisliği
