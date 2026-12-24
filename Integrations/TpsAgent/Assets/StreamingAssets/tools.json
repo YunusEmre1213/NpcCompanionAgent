@@ -1,0 +1,205 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "go_to",
+      "description": "Walk to a destination and stop next to it. Use when the player says go, move or walk somewhere.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "destination": {
+            "type": "string",
+            "enum": [
+              "player",
+              "nearest_enemy",
+              "boss",
+              "looked_at",
+              "left",
+              "right",
+              "front",
+              "back",
+              "front_left",
+              "front_right",
+              "back_left",
+              "back_right"
+            ],
+            "description": "Where to go: player, nearest_enemy, boss, looked_at, or a side of the player."
+          },
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "destination",
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "attack_enemy",
+      "description": "Go to an enemy and kill it. Use when the player orders an attack. The game finds the enemy from who and side.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "who": {
+            "type": "string",
+            "enum": [
+              "nearest",
+              "farthest",
+              "weakest",
+              "strongest",
+              "boss",
+              "looked_at",
+              "attacking_me",
+              "all"
+            ],
+            "description": "Which enemy: nearest, farthest, weakest, strongest, boss, looked_at (enemy in the middle of the player's screen), attacking_me, or all."
+          },
+          "side": {
+            "type": "string",
+            "enum": [
+              "any",
+              "left",
+              "right",
+              "front",
+              "back",
+              "front_left",
+              "front_right",
+              "back_left",
+              "back_right",
+              "diagonal"
+            ],
+            "description": "Where the enemy is on the player's screen. Use any if the player names no side."
+          },
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "who",
+          "side",
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "assist_player",
+      "description": "Fight the enemies that are near the player. Use for: help me, help me fight, back me up.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "follow_player",
+      "description": "Stay next to the player. Use for: follow me, come back, stay close.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "heal_player",
+      "description": "Walk to the player and restore some of the player's health.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "hold",
+      "description": "Stand still and wait. Use for: stay, wait, do not move.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "no_action",
+      "description": "Nothing needs to be done right now. Only valid for AUTONOMOUS_TICK.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "refuse",
+      "description": "The order is impossible or forbidden, for example hurting or killing the player, teleporting, spawning or deleting things.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "description": "One short sentence explaining why."
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  }
+]
